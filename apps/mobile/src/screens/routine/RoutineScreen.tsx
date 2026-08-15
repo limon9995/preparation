@@ -1,0 +1,163 @@
+// Routine tab screen: published exam/class routines (schedules), toggled between the two
+// types, plus a "তথ্য ও পরামর্শ" (Info & Advice) section below — তথ্য being board-issued
+// routines/announcements (Routine rows with boardName set) and পরামর্শ being mentor advice
+// content (RoutineAdvice, from a MentorBrand). Tapping a routine with a fileUrl opens it;
+// entries-only rows just show their structured schedule inline.
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { RoutineAdviceDto, RoutineDto, RoutineType } from '@prepstation/shared-types';
+import { api } from '../../api/client';
+import { EmptyState } from '../../components/EmptyState';
+import { ScreenContainer } from '../../components/ScreenContainer';
+import { SkeletonList } from '../../components/Skeleton';
+import { colors, radius, spacing, typography } from '../../theme/tokens';
+
+const TYPES: { type: RoutineType; label: string }[] = [
+  { type: 'EXAM', label: 'Exam Routine' },
+  { type: 'CLASS', label: 'Class Routine' },
+];
+
+export function RoutineScreen() {
+  const [activeType, setActiveType] = useState<RoutineType>('EXAM');
+  const [routines, setRoutines] = useState<RoutineDto[] | null>(null);
+  const [advice, setAdvice] = useState<RoutineAdviceDto[] | null>(null);
+
+  useEffect(() => {
+    setRoutines(null);
+    api.getRoutines(activeType).then(setRoutines);
+  }, [activeType]);
+
+  useEffect(() => {
+    api.getRoutineAdvice().then(setAdvice);
+  }, []);
+
+  // তথ্য (board-issued routines/announcements) and PrepStation's own routines are the
+  // same model, split by whether boardName is set.
+  const boardInfo = routines?.filter((r) => r.boardName) ?? [];
+  const ownRoutines = routines?.filter((r) => !r.boardName) ?? [];
+
+  return (
+    <ScreenContainer>
+      <Text style={styles.title}>Routine</Text>
+      <Text style={styles.subtitle}>Exam and class schedules, plus board info and mentor advice.</Text>
+
+      <View style={styles.toggleRow}>
+        {TYPES.map(({ type, label }) => (
+          <Pressable
+            key={type}
+            style={[styles.toggleChip, activeType === type && styles.toggleChipActive]}
+            onPress={() => setActiveType(type)}
+          >
+            <Text style={[styles.toggleLabel, activeType === type && styles.toggleLabelActive]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        {!routines ? (
+          <SkeletonList count={3} />
+        ) : ownRoutines.length === 0 ? (
+          <EmptyState title="No routine published yet" subtitle="Check back once it's added." />
+        ) : (
+          <View style={styles.list}>
+            {ownRoutines.map((r) => (
+              <RoutineCard key={r.id} routine={r} />
+            ))}
+          </View>
+        )}
+
+        <Text style={styles.sectionTitle}>তথ্য ও পরামর্শ · Info &amp; Advice</Text>
+
+        <Text style={styles.subsectionTitle}>তথ্য · Board info</Text>
+        {boardInfo.length === 0 ? (
+          <EmptyState title="No board announcements yet" />
+        ) : (
+          <View style={styles.list}>
+            {boardInfo.map((r) => (
+              <RoutineCard key={r.id} routine={r} />
+            ))}
+          </View>
+        )}
+
+        <Text style={styles.subsectionTitle}>পরামর্শ · Mentor advice</Text>
+        {!advice ? (
+          <SkeletonList count={2} />
+        ) : advice.length === 0 ? (
+          <EmptyState title="No advice posted yet" />
+        ) : (
+          <View style={styles.list}>
+            {advice.map((a) => (
+              <Pressable
+                key={a.id}
+                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                onPress={() => a.fileUrl && Linking.openURL(a.fileUrl)}
+              >
+                <Text style={styles.cardTitle}>{a.title}</Text>
+                {a.body && (
+                  <Text style={styles.cardMeta} numberOfLines={3}>
+                    {a.body}
+                  </Text>
+                )}
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </ScreenContainer>
+  );
+}
+
+function RoutineCard({ routine }: { routine: RoutineDto }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      onPress={() => routine.fileUrl && Linking.openURL(routine.fileUrl)}
+    >
+      <Text style={styles.cardTitle}>{routine.title}</Text>
+      {routine.boardName && <Text style={styles.cardMeta}>{routine.boardName}</Text>}
+      {routine.entries && routine.entries.length > 0 && (
+        <View style={styles.entries}>
+          {routine.entries.map((e, i) => (
+            <Text key={i} style={styles.entryLine}>
+              {e.date} · {e.subject} · {e.time}
+            </Text>
+          ))}
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { ...typography.h1, color: colors.textPrimary, marginTop: spacing.lg },
+  subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.md },
+  toggleRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  toggleChip: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  toggleChipActive: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
+  toggleLabel: { ...typography.bodyStrong, color: colors.textSecondary },
+  toggleLabelActive: { color: colors.textOnBrand },
+  scroll: { paddingBottom: spacing.xxxl },
+  sectionTitle: { ...typography.h2, color: colors.textPrimary, marginTop: spacing.xl, marginBottom: spacing.sm },
+  subsectionTitle: { ...typography.bodyStrong, color: colors.textSecondary, marginTop: spacing.md, marginBottom: spacing.xs },
+  list: { gap: spacing.sm },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: 4,
+  },
+  cardPressed: { opacity: 0.7 },
+  cardTitle: { ...typography.bodyStrong, color: colors.textPrimary },
+  cardMeta: { ...typography.caption, color: colors.textSecondary },
+  entries: { marginTop: spacing.xs, gap: 2 },
+  entryLine: { ...typography.caption, color: colors.textSecondary },
+});

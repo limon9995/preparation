@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: prepstation
+      POSTGRES_PASSWORD: prepstation
+      POSTGRES_DB: prepstation
+    ports:
+      - "5434:5432"
+    volumes:
+      - prepstation_pg_data:/var/lib/postgresql/data
+
+volumes:
+  prepstation_pg_data:

@@ -1,0 +1,19 @@
+{
+  "name": "prepstation",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "api:dev": "npm run start:dev --workspace=apps/api",
+    "mobile:start": "npm run start --workspace=apps/mobile",
+    "admin:dev": "npm run dev --workspace=apps/admin"
+  },
+  "allowScripts": {
+    "unrs-resolver@1.12.2": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true
+  }
+}

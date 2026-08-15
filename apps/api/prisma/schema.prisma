@@ -1,0 +1,634 @@
+// PrepStation API — Phase 1 + Phase 2 + Phase 3 + Phase 4 schema
+// Phase 1: auth, student profile, and the reference data needed to drive the Home screen
+// (subjects, categories, banners).
+// Phase 2: learning system (chapters, study materials, video classes) and a browsable
+// question bank (untimed, answer+explanation shown immediately — not a scored exam).
+// Phase 3: the exam engine — MCQ Practice / Model Test / Full Exam, each a timed, scored
+// attempt built from question-bank questions.
+// Phase 4: Live MCQ — an admin-hosted, real-time session built from an Exam's questions.
+// The server paces questions (auto-advances on a timer) and broadcasts state over
+// WebSockets; scoring includes a speed bonus, Kahoot-style. Ranking/premium are later.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClassTier {
+  CLASS_6_TO_8
+  SSC
+  HSC
+}
+
+enum StudentGroup {
+  SCIENCE
+  ARTS
+  COMMERCE
+}
+
+enum Medium {
+  BANGLA
+  ENGLISH
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+/// Lets an admin suspend a student's access without deleting their account/history.
+enum AccountStatus {
+  ACTIVE
+  BANNED
+}
+
+enum CategoryKind {
+  CLASS_6_TO_8
+  SSC
+  HSC
+  ADMISSION
+}
+
+enum BannerLinkType {
+  SUBJECT
+  CATEGORY
+  EXTERNAL_URL
+  NONE
+}
+
+enum MaterialType {
+  PDF
+  NOTE
+  LINK
+  MARKED_BOOK // দাগানো বই — a scanned/highlighted textbook, modeled as a labeled StudyMaterial rather than a separate content tree
+}
+
+enum QuestionOption {
+  A
+  B
+  C
+  D
+}
+
+enum ExamType {
+  MCQ_PRACTICE
+  MODEL_TEST
+  FULL_EXAM
+  // A single year's institution admission paper (see Institution/InstitutionUnit below) —
+  // ADMISSION_MCQ reuses the normal ExamQuestion->Question engine (scored), ADMISSION_WRITTEN
+  // uses WrittenQuestion instead (self-check, no auto-grading — same reasoning as CqQuestion).
+  ADMISSION_MCQ
+  ADMISSION_WRITTEN
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum LiveSessionStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  passwordHash  String
+  name          String
+  role          Role          @default(STUDENT)
+  accountStatus AccountStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  profile            StudentProfile?
+  examAttempts       ExamAttempt[]
+  liveSessionsHosted LiveSession[]     @relation("LiveSessionHost")
+  liveParticipations LiveParticipant[]
+  liveAnswers        LiveAnswer[]
+
+  @@map("users")
+}
+
+model StudentProfile {
+  id        String        @id @default(cuid())
+  userId    String        @unique
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classTier ClassTier
+  group     StudentGroup?
+  classYear Int
+  medium    Medium        @default(BANGLA)
+  avatarUrl String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@map("student_profiles")
+}
+
+/// Reference table for SSC/HSC subjects, e.g. "Physics 1st Paper".
+///
+/// `classTier`/`group` are the original (pre-Category-tree) filter dimensions and are kept
+/// temporarily alongside `categoryId` during the migration to the Category-tree browse model
+/// (see Category below) — nullable now, will be dropped once every row is backfilled with a
+/// `categoryId` and the API/mobile app query by category instead.
+model Subject {
+  id         String        @id @default(cuid())
+  name       String
+  classTier  ClassTier
+  group      StudentGroup?
+  categoryId String?
+  category   Category?     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  order      Int           @default(0)
+  isActive   Boolean       @default(true)
+
+  chapters    Chapter[]
+  exams       Exam[]
+  courseLinks CourseSubject[]
+
+  @@index([classTier, group])
+  @@index([categoryId])
+  @@map("subjects")
+}
+
+/// A chapter within a subject — the unit that study materials, video classes,
+/// and question-bank questions all hang off of.
+model Chapter {
+  id        String  @id @default(cuid())
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  name      String
+  order     Int     @default(0)
+  isActive  Boolean @default(true)
+
+  studyMaterials StudyMaterial[]
+  videoClasses   VideoClass[]
+  questions      Question[]
+  cqQuestions    CqQuestion[]
+  exams          Exam[]
+
+  @@index([subjectId])
+  @@map("chapters")
+}
+
+model StudyMaterial {
+  id        String       @id @default(cuid())
+  chapterId String
+  chapter   Chapter      @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  title     String
+  type      MaterialType
+  fileUrl   String
+  order     Int          @default(0)
+
+  @@index([chapterId])
+  @@map("study_materials")
+}
+
+model VideoClass {
+  id              String  @id @default(cuid())
+  chapterId       String
+  chapter         Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  title           String
+  videoUrl        String
+  durationMinutes Int?
+  thumbnailUrl    String?
+  order           Int     @default(0)
+
+  @@index([chapterId])
+  @@map("video_classes")
+}
+
+/// Untimed, browsable question-bank entry: pick an option, see if it's right, read the
+/// explanation. Scored/timed practice (model tests, live MCQ) is a later phase.
+model Question {
+  id            String         @id @default(cuid())
+  chapterId     String
+  chapter       Chapter        @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  text          String
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctOption QuestionOption
+  explanation   String?
+  order         Int            @default(0)
+
+  examQuestions ExamQuestion[]
+
+  @@index([chapterId])
+  @@map("questions")
+}
+
+/// Creative Question (সৃজনশীল প্রশ্ন): a shared stimulus/passage (উদ্দীপক) followed by four
+/// sub-questions of increasing cognitive difficulty — knowledge (ক, 1 mark), comprehension
+/// (খ, 2 marks), application (গ, 3 marks), higher-order/analysis (ঘ, 4 marks) — the standard
+/// SSC/HSC written-exam question format, worth 10 marks combined. Unlike Question (MCQ),
+/// there's no single "correct option" to auto-grade: each sub-question has an optional model
+/// answer the student reveals to self-check against, rather than a computed score.
+model CqQuestion {
+  id        String  @id @default(cuid())
+  chapterId String
+  chapter   Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  stimulus  String
+
+  knowledgeQuestion     String
+  knowledgeAnswer       String?
+  comprehensionQuestion String
+  comprehensionAnswer   String?
+  applicationQuestion   String
+  applicationAnswer     String?
+  higherOrderQuestion   String
+  higherOrderAnswer     String?
+
+  order Int @default(0)
+
+  @@index([chapterId])
+  @@map("cq_questions")
+}
+
+/// A timed, scored exam — MCQ Practice (one chapter), Model Test (one subject,
+/// aggregating multiple chapters), Full Exam (broader mock), or an institution's admission
+/// paper for one year (ADMISSION_MCQ/ADMISSION_WRITTEN, scoped to an InstitutionUnit instead
+/// of a Subject/Chapter).
+model Exam {
+  id                String           @id @default(cuid())
+  title             String
+  type              ExamType
+  subjectId         String?
+  subject           Subject?         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapterId         String?
+  chapter           Chapter?         @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  institutionUnitId String?
+  institutionUnit   InstitutionUnit? @relation(fields: [institutionUnitId], references: [id], onDelete: Cascade)
+  // The admission cycle's exam date, as published by the institution — distinct from
+  // `createdAt` (when the row was entered into PrepStation). Only meaningful for
+  // ADMISSION_MCQ/ADMISSION_WRITTEN; null for the other exam types.
+  examDate          DateTime?
+  durationMinutes   Int
+  isPremium         Boolean          @default(false)
+  createdAt         DateTime         @default(now())
+
+  examQuestions    ExamQuestion[]
+  writtenQuestions WrittenQuestion[]
+  attempts         ExamAttempt[]
+  liveSessions     LiveSession[]
+
+  @@index([subjectId])
+  @@index([chapterId])
+  @@index([institutionUnitId])
+  @@map("exams")
+}
+
+/// A university (DU, BUP, JU, RU, …) whose past admission-test papers are archived in the
+/// app, browsable via its InstitutionUnit children.
+model Institution {
+  id       String  @id @default(cuid())
+  name     String
+  logoUrl  String?
+  order    Int     @default(0)
+  isActive Boolean @default(true)
+
+  units InstitutionUnit[]
+
+  @@map("institutions")
+}
+
+/// One admission unit/stream within an Institution (e.g. DU's "Unit A"/"Unit B"/"Unit C"/
+/// "Unit D"/Technology, or BUP's FST/FASS/FSSS/FBS) — the level Exam papers actually attach to.
+model InstitutionUnit {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  name          String
+  order         Int         @default(0)
+  isActive      Boolean     @default(true)
+
+  exams Exam[]
+
+  @@index([institutionId])
+  @@map("institution_units")
+}
+
+/// A single free-response admission-exam question — one prompt, one optional model answer
+/// the student reveals to self-check against, no auto-grading (same reasoning as
+/// CqQuestion, but without CqQuestion's fixed stimulus+4-part সৃজনশীল shape: admission
+/// "written" papers are just a flat numbered list of questions). Scoped to an
+/// ADMISSION_WRITTEN Exam the way ExamQuestion/Question scopes an ADMISSION_MCQ one.
+model WrittenQuestion {
+  id     String  @id @default(cuid())
+  examId String
+  exam   Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  text   String
+  answer String?
+  order  Int     @default(0)
+
+  @@index([examId])
+  @@map("written_questions")
+}
+
+/// Join table: which questions belong to an exam, in what order, worth how many marks.
+model ExamQuestion {
+  id         String   @id @default(cuid())
+  examId     String
+  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  order      Int      @default(0)
+  marks      Int      @default(1)
+
+  @@unique([examId, questionId])
+  @@index([examId])
+  @@map("exam_questions")
+}
+
+/// One student's attempt at an exam. Score is always computed server-side at submit time.
+model ExamAttempt {
+  id           String        @id @default(cuid())
+  examId       String
+  exam         Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       AttemptStatus @default(IN_PROGRESS)
+  startedAt    DateTime      @default(now())
+  expiresAt    DateTime
+  submittedAt  DateTime?
+  score        Int?
+  correctCount Int?
+  wrongCount   Int?
+  skippedCount Int?
+  totalMarks   Int?
+
+  answers ExamAttemptAnswer[]
+
+  @@index([examId])
+  @@index([userId])
+  @@map("exam_attempts")
+}
+
+model ExamAttemptAnswer {
+  id             String          @id @default(cuid())
+  attemptId      String
+  attempt        ExamAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId     String
+  selectedOption QuestionOption?
+  isCorrect      Boolean?
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@map("exam_attempt_answers")
+}
+
+/// An admin-hosted, real-time live MCQ session built from an Exam's question set.
+/// The server paces questions on a timer and broadcasts state over WebSockets.
+model LiveSession {
+  id                       String            @id @default(cuid())
+  examId                   String
+  exam                     Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  title                    String
+  status                   LiveSessionStatus @default(SCHEDULED)
+  questionDurationSeconds  Int               @default(20)
+  currentQuestionIndex     Int               @default(-1)
+  currentQuestionStartedAt DateTime?
+  hostUserId               String
+  host                     User              @relation("LiveSessionHost", fields: [hostUserId], references: [id], onDelete: Cascade)
+  scheduledAt              DateTime          @default(now())
+  startedAt                DateTime?
+  endedAt                  DateTime?
+  createdAt                DateTime          @default(now())
+
+  participants LiveParticipant[]
+  answers      LiveAnswer[]
+
+  @@index([examId])
+  @@index([status])
+  @@map("live_sessions")
+}
+
+model LiveParticipant {
+  id         String      @id @default(cuid())
+  sessionId  String
+  session    LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt   DateTime    @default(now())
+  totalScore Int         @default(0)
+
+  @@unique([sessionId, userId])
+  @@index([sessionId])
+  @@map("live_participants")
+}
+
+model LiveAnswer {
+  id             String          @id @default(cuid())
+  sessionId      String
+  session        LiveSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId     String
+  questionIndex  Int
+  selectedOption QuestionOption?
+  isCorrect      Boolean?
+  pointsAwarded  Int             @default(0)
+  answeredAt     DateTime        @default(now())
+
+  @@unique([sessionId, userId, questionId])
+  @@index([sessionId])
+  @@map("live_answers")
+}
+
+/// Browse hierarchy: Class 6-8 / SSC / HSC / Admission, arbitrarily nested via the
+/// self-relation (e.g. SSC -> Science/Arts/Commerce, Admission -> Nursing -> BSc/Diploma).
+/// A node with no `children` is a "leaf" that subjects attach to directly via
+/// `Subject.categoryId` — leaf-ness is inferred from the empty children list rather than
+/// stored, so it can't go stale.
+model Category {
+  id       String       @id @default(cuid())
+  name     String
+  kind     CategoryKind
+  code     String?      @unique // stable slug (e.g. "admission-nursing-bsc") for banners/seed/mobile to reference across environments, independent of the cuid
+  parentId String?
+  parent   Category?    @relation("CategoryToSubcategory", fields: [parentId], references: [id], onDelete: Cascade)
+  children Category[]   @relation("CategoryToSubcategory")
+  order    Int          @default(0)
+
+  subjects Subject[]
+  routines Routine[]
+
+  @@map("categories")
+}
+
+/// Home screen top banner carousel slides.
+model Banner {
+  id         String         @id @default(cuid())
+  imageUrl   String?
+  title      String?
+  subtitle   String?
+  order      Int            @default(0)
+  linkType   BannerLinkType @default(NONE)
+  linkTarget String?
+  isActive   Boolean        @default(true)
+  createdAt  DateTime       @default(now())
+
+  @@map("banners")
+}
+
+/// Home screen "Free Resources" (খাতা-style) external link-outs.
+model FreeResource {
+  id        String   @id @default(cuid())
+  title     String
+  url       String
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@map("free_resources")
+}
+
+enum RoutineType {
+  EXAM
+  CLASS
+}
+
+/// A published routine (exam schedule or class schedule) for a category/tier, plus board
+/// announcements filed under the same model (distinguished by `boardName` being set) —
+/// covers both the "রুটিন" and "তথ্য" (Info) halves of the owner's Quick Resources spec.
+model Routine {
+  id         String      @id @default(cuid())
+  type       RoutineType
+  categoryId String?
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  title      String
+  boardName  String? // set when this row represents an exam board's own routine/announcement ("তথ্য")
+  fileUrl    String?
+  entries    Json? // optional structured {date, subject, time}[] when not just a PDF/image
+  order      Int         @default(0)
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+
+  @@index([type, categoryId])
+  @@map("routines")
+}
+
+/// Mentor advice content ("পরামর্শ") shown alongside routines on the Quick Resources screen.
+model RoutineAdvice {
+  id            String       @id @default(cuid())
+  title         String
+  body          String?
+  fileUrl       String?
+  mentorBrandId String?
+  mentorBrand   MentorBrand? @relation(fields: [mentorBrandId], references: [id], onDelete: SetNull)
+  order         Int          @default(0)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+
+  @@map("routine_advice")
+}
+
+enum NoticeCategory {
+  GENERAL
+  SSC
+  HSC
+  ADMISSION
+}
+
+/// Flat announcement feed for the home screen's "Notice" Quick Resources tile.
+model Notice {
+  id          String         @id @default(cuid())
+  title       String
+  body        String?
+  fileUrl     String?
+  category    NoticeCategory @default(GENERAL)
+  order       Int            @default(0)
+  isActive    Boolean        @default(true)
+  publishedAt DateTime       @default(now())
+
+  @@index([category])
+  @@map("notices")
+}
+
+/// A premium course as a thin bundle over existing Subjects (via CourseSubject) — reuses
+/// each subject's chapters/materials/questions/exams instead of duplicating a content tree.
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  isPremium   Boolean  @default(true)
+  isFeatured  Boolean  @default(false) // drives the Home "Recommended for you" slider vs. the plain course list below it
+  price       Int? // BDT; null = free or "contact for price"
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  subjects CourseSubject[]
+
+  @@map("courses")
+}
+
+model CourseSubject {
+  id        String  @id @default(cuid())
+  courseId  String
+  course    Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  order     Int     @default(0)
+
+  @@unique([courseId, subjectId])
+  @@map("course_subjects")
+}
+
+/// "Our Team" card — mentor/founder profile shown on the About/Team screen.
+model TeamMember {
+  id       String  @id @default(cuid())
+  name     String
+  roleTag  String // e.g. "Biology Mentor", "Physics Mentor", "Founder / CTO"
+  bio      String?
+  photoUrl String?
+  order    Int     @default(0)
+  isActive Boolean @default(true)
+
+  @@map("team_members")
+}
+
+/// A mentor's own brand ("Himel" / Biology, the Physics-focused brand, …) with its full
+/// social-link set, shown on the "Join with us" section and linked from RoutineAdvice.
+model MentorBrand {
+  id          String  @id @default(cuid())
+  name        String
+  subjectTag  String?
+  logoUrl     String?
+  fbPageUrl   String?
+  fbGroupUrl  String?
+  youtubeUrl  String?
+  telegramUrl String?
+  whatsappUrl String?
+  order       Int     @default(0)
+  isActive    Boolean @default(true)
+
+  routineAdvice RoutineAdvice[]
+
+  @@map("mentor_brands")
+}
+
+/// Singleton settings row (fixed id) for the About Us stats block and Contact Us info —
+/// one editable config blob instead of a list-with-one-item model. Stat counters are
+/// nullable overrides; a null value means "compute live" (see AboutService).
+model AppSettings {
+  id                   String   @id @default("singleton")
+  aboutDescription     String?
+  mcqCountOverride     Int? // null = compute live from Question.count()
+  studentCountOverride Int? // null = compute live from User.count({ role: STUDENT })
+  cqCountOverride      Int? // null = compute live from CqQuestion.count()
+  courseCountOverride  Int? // null = compute live from Course.count({ isActive: true })
+  contactAddress       String?
+  contactPhone         String?
+  contactEmail         String?
+  contactNote          String?
+  updatedAt            DateTime @updatedAt
+
+  @@map("app_settings")
+}
