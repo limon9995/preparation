@@ -13,6 +13,7 @@ import { api } from '../../api/client';
 import { EmptyState } from '../../components/EmptyState';
 import { FadeIn } from '../../components/FadeIn';
 import { MascotArt } from '../../components/MascotArt';
+import { Pulse } from '../../components/Pulse';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { useAuthStore } from '../../store/authStore';
 import { colors, spacing, typography } from '../../theme/tokens';
@@ -172,6 +173,12 @@ export function HomeScreen({ navigation }: any) {
   const hour = new Date().getHours();
   const greetingScene = hour < 12 ? 'goodMorning' : hour >= 19 ? 'dayDone' : null;
 
+  // Previews streak state on the avatar ring without a dedicated league-tier fetch (that
+  // full picture lives on JourneyScreen) — a hot coral ring at a longer streak, a warmer
+  // amber ring once one's going, and a neutral brand ring before any streak exists.
+  const streakDays = data.summary.performance.streakDays;
+  const avatarRingColor = streakDays >= 7 ? colors.coral : streakDays >= 3 ? colors.accent : colors.brandPrimaryLight;
+
   // Each top-level Home section fades/slides in with an increasing delay (capped so the
   // bottom of a long scroll doesn't take forever to appear) so the screen cascades in on
   // load section-by-section instead of popping in all at once.
@@ -187,9 +194,21 @@ export function HomeScreen({ navigation }: any) {
       >
         {/* Profile strip */}
         <FadeIn style={styles.profileStrip} distance={16} delay={nextDelay()}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarLabel}>{initials}</Text>
-          </View>
+          {streakDays >= 3 ? (
+            <Pulse>
+              <View style={[styles.avatarRing, { borderColor: avatarRingColor }]}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarLabel}>{initials}</Text>
+                </View>
+              </View>
+            </Pulse>
+          ) : (
+            <View style={[styles.avatarRing, { borderColor: avatarRingColor }]}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarLabel}>{initials}</Text>
+              </View>
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Text style={styles.greeting}>Hi, {me.name.split(' ')[0]}</Text>
             <Text style={styles.trackBadge}>
@@ -228,7 +247,7 @@ export function HomeScreen({ navigation }: any) {
                 key: 'admission',
                 label: 'Admission',
                 icon: 'school-outline',
-                onPress: () => navigation.navigate('Library', { screen: 'InstitutionList' }),
+                onPress: () => navigation.navigate('Library', { screen: 'SubjectList', params: { initialTab: 'institution' } }),
               },
               { key: 'routine', label: 'Routine', icon: 'calendar-outline', onPress: () => goTo('Routine') },
             ]}
@@ -389,10 +408,18 @@ const styles = StyleSheet.create({
   courseRow: { gap: spacing.md },
   courseList: { gap: spacing.sm },
   profileStrip: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  avatarRing: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: colors.brandPrimary,
     alignItems: 'center',
     justifyContent: 'center',

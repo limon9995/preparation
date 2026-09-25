@@ -1,10 +1,13 @@
 import type { QuestionDto, QuestionOption } from '@prepstation/shared-types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../api/client';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { AnswerOption } from '../../components/AnswerOption';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { Confetti } from '../../components/Confetti';
 import { EmptyState } from '../../components/EmptyState';
 import { FadeIn } from '../../components/FadeIn';
 import { PandaMascot } from '../../components/PandaMascot';
@@ -53,14 +56,17 @@ export function CustomPracticeScreen({ route }: Props) {
   }
 
   if (index >= questions.length) {
+    const strongScore = questions.length > 0 && correctCount / questions.length >= 0.9;
     return (
       <ScreenContainer>
+        {strongScore && <Confetti source={require('../../../assets/lottie/confetti.json')} />}
         <View style={styles.doneWrap}>
           <PandaMascot pose="celebration" size={96} />
           <Text style={styles.doneTitle}>Nice work!</Text>
-          <Text style={styles.doneSubtitle}>
-            {correctCount} / {questions.length} correct
-          </Text>
+          <View style={styles.doneScoreRow}>
+            <AnimatedNumber value={correctCount} style={styles.doneSubtitle} />
+            <Text style={styles.doneSubtitle}> / {questions.length} correct</Text>
+          </View>
         </View>
       </ScreenContainer>
     );
@@ -96,19 +102,13 @@ export function CustomPracticeScreen({ route }: Props) {
                 const showResult = selected !== null;
 
                 return (
-                  <Pressable
+                  <AnswerOption
                     key={opt}
-                    onPress={() => onSelect(opt)}
-                    style={({ pressed }) => [
-                      styles.option,
-                      showResult && isCorrect && styles.optionCorrect,
-                      showResult && isSelected && !isCorrect && styles.optionWrong,
-                      pressed && !showResult && styles.optionPressed,
-                    ]}
-                  >
-                    <Text style={styles.optionLabel}>{opt}</Text>
-                    <Text style={styles.optionText}>{optionText}</Text>
-                  </Pressable>
+                    label={opt}
+                    text={optionText}
+                    state={showResult ? (isCorrect ? 'correct' : isSelected ? 'wrong' : 'default') : 'default'}
+                    onPress={showResult ? undefined : () => onSelect(opt)}
+                  />
                 );
               })}
             </View>
@@ -138,26 +138,12 @@ const styles = StyleSheet.create({
   card: { gap: spacing.md },
   questionText: { ...typography.h2, color: colors.textPrimary },
   options: { gap: spacing.sm },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  optionCorrect: { borderColor: colors.success, backgroundColor: colors.successLight },
-  optionWrong: { borderColor: colors.danger, backgroundColor: colors.dangerLight },
-  optionPressed: { opacity: 0.8 },
-  optionLabel: { ...typography.captionStrong, color: colors.textSecondary, width: 20 },
-  optionText: { ...typography.body, color: colors.textPrimary, flex: 1 },
   explanationBox: { backgroundColor: colors.brandPrimaryLight, borderRadius: radius.md, padding: spacing.md, gap: 4 },
   explanationLabel: { ...typography.captionStrong, color: colors.brandPrimary },
   explanationText: { ...typography.body, color: colors.textPrimary },
   next: { marginTop: spacing.lg },
   doneWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   doneTitle: { ...typography.h1, color: colors.textPrimary },
+  doneScoreRow: { flexDirection: 'row' },
   doneSubtitle: { ...typography.body, color: colors.textSecondary },
 });

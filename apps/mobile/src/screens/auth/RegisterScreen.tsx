@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
-import { PandaMascot } from '../../components/PandaMascot';
+import { MascotArt } from '../../components/MascotArt';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { TextField } from '../../components/TextField';
 import { useAuthStore } from '../../store/authStore';
@@ -39,7 +39,7 @@ export function RegisterScreen({ navigation }: any) {
     <ScreenContainer>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <View style={styles.header}>
-          <PandaMascot pose="celebration" size={72} />
+          <MascotArt scene="hello" width={160} />
           <Text style={styles.title}>Create your account</Text>
           <Text style={styles.subtitle}>Let's set up your prep space</Text>
         </View>

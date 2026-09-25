@@ -1,8 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { WrittenQuestionDto } from '@prepstation/shared-types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
@@ -10,6 +11,7 @@ import { FadeIn } from '../../components/FadeIn';
 import { PandaMascot } from '../../components/PandaMascot';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import type { LibraryStackParamList } from '../../navigation/LibraryNavigator';
+import { offlineStore } from '../../store/offlineStore';
 import { colors, radius, spacing, typography } from '../../theme/tokens';
 
 // Untimed, self-paced browse for an ADMISSION_WRITTEN exam paper: one free-response
@@ -20,14 +22,42 @@ import { colors, radius, spacing, typography } from '../../theme/tokens';
 type Props = NativeStackScreenProps<LibraryStackParamList, 'WrittenBrowse'>;
 
 export function WrittenBrowseScreen({ route }: Props) {
-  const { examId } = route.params;
+  const { examId, title } = route.params;
   const [questions, setQuestions] = useState<WrittenQuestionDto[] | null>(null);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [isOfflineCopy, setIsOfflineCopy] = useState(false);
+  const [isDownloaded, setIsDownloaded] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    api.getWrittenQuestions(examId).then(setQuestions);
+    offlineStore.isDownloaded('written', examId).then(setIsDownloaded);
+    api
+      .getWrittenQuestions(examId)
+      .then(setQuestions)
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = await offlineStore.getContent<WrittenQuestionDto[]>('written', examId);
+          if (cached) {
+            setQuestions(cached);
+            setIsOfflineCopy(true);
+            return;
+          }
+        }
+        throw err;
+      });
   }, [examId]);
+
+  const onDownload = async () => {
+    if (!questions || downloading) return;
+    setDownloading(true);
+    try {
+      await offlineStore.download({ id: examId, type: 'written', title, subtitle: 'Written Paper' }, questions);
+      setIsDownloaded(true);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   if (!questions) {
     return (
@@ -68,9 +98,28 @@ export function WrittenBrowseScreen({ route }: Props) {
 
   return (
     <ScreenContainer>
-      <Text style={styles.progress}>
-        Question {index + 1} of {questions.length}
-      </Text>
+      <View style={styles.topRow}>
+        <Text style={styles.progress}>
+          Question {index + 1} of {questions.length}
+        </Text>
+        {isOfflineCopy ? (
+          <View style={styles.offlineBadge}>
+            <Ionicons name="cloud-offline-outline" size={14} color={colors.textSecondary} />
+            <Text style={styles.offlineBadgeText}>Offline copy</Text>
+          </View>
+        ) : (
+          <Pressable onPress={onDownload} disabled={downloading || isDownloaded} hitSlop={8} style={styles.downloadButton}>
+            <Ionicons
+              name={isDownloaded ? 'checkmark-circle' : 'cloud-download-outline'}
+              size={16}
+              color={isDownloaded ? colors.success : colors.brandPrimary}
+            />
+            <Text style={[styles.downloadButtonText, isDownloaded && { color: colors.success }]}>
+              {isDownloaded ? 'Saved offline' : downloading ? 'Saving…' : 'Save offline'}
+            </Text>
+          </Pressable>
+        )}
+      </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <FadeIn key={question.id} distance={10}>
           <Card style={styles.card}>
@@ -99,7 +148,26 @@ export function WrittenBrowseScreen({ route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  progress: { ...typography.captionStrong, color: colors.textSecondary, marginTop: spacing.md, marginBottom: spacing.sm },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  progress: { ...typography.captionStrong, color: colors.textSecondary },
+  downloadButton: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  downloadButtonText: { ...typography.caption, color: colors.brandPrimary },
+  offlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  offlineBadgeText: { ...typography.caption, color: colors.textSecondary },
   scroll: { flexGrow: 1 },
   card: { gap: spacing.md },
   questionText: { ...typography.h2, color: colors.textPrimary },

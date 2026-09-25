@@ -1,0 +1,14 @@
+# Block direct web access to config/includes (they're require()'d by pages, never requested directly)
+<FilesMatch "^(config\.php|\.env)$">
+    Require all denied
+</FilesMatch>
+
+RewriteEngine On
+RewriteRule ^includes/ - [F,L]
+
+# Uploaded files should be served as static assets, never executed as PHP even if a bad file slips in
+<IfModule mod_php.c>
+    <Directory "uploads">
+        php_flag engine off
+    </Directory>
+</IfModule>

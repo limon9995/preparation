@@ -159,9 +159,80 @@ const CHAPTERS_BY_SUBJECT: Record<string, string[]> = {
     'Dynamics',
     'Probability Distribution',
   ],
-  // Class 6-8 (no paper split) and admission-track additions.
-  Bangla: ['Prose (গদ্য)', 'Poetry (কবিতা)', 'Grammar Basics'],
-  English: ['Grammar Basics', 'Reading Comprehension', 'Composition Writing'],
+  // Class 6-8 — each grade gets its own subject name (see class6Subjects/class7Subjects/
+  // class8Subjects below) so chapter content actually differs by grade instead of all
+  // three years sharing one identical chapter list.
+  'Bangla (Class 6)': ['Prose (গদ্য)', 'Poetry (কবিতা)', 'Grammar Basics', 'Composition Writing'],
+  'English (Class 6)': ['Grammar Basics', 'Reading Comprehension', 'Vocabulary Building', 'Simple Composition'],
+  'General Mathematics (Class 6)': ['Whole Numbers', 'Fractions', 'Decimals', 'Basic Geometry', 'Measurement', 'Simple Algebra'],
+  'General Science (Class 6)': [
+    'Living and Non-Living Things',
+    'Plant and Animal Life',
+    'States of Matter',
+    'Simple Machines',
+    'Our Solar System',
+    'Health and Hygiene',
+  ],
+  'General ICT (Class 6)': ['Introduction to Computers', 'Parts of a Computer', 'Basic Operating System Use', 'Introduction to the Internet'],
+  'Bangladesh & Global Studies (Class 6)': [
+    'Our Country Bangladesh',
+    'Family and Society',
+    "Bangladesh's Neighbors",
+    'Natural Resources',
+  ],
+
+  'Bangla (Class 7)': ['Prose (গদ্য)', 'Poetry (কবিতা)', 'Advanced Grammar', 'Letter Writing'],
+  'English (Class 7)': ['Tense and Sentence Structure', 'Reading Comprehension', 'Paragraph Writing', 'Vocabulary Expansion'],
+  'General Mathematics (Class 7)': [
+    'Integers',
+    'Ratio and Proportion',
+    'Percentage',
+    'Algebraic Expressions',
+    'Geometry: Angles and Triangles',
+    'Simple Interest',
+  ],
+  'General Science (Class 7)': [
+    'Cells and Tissues',
+    'Nutrition and Digestion',
+    'Force and Pressure',
+    'Heat and Temperature',
+    'Environment and Ecosystem',
+    'Reproduction in Plants',
+  ],
+  'General ICT (Class 7)': ['Computer Hardware and Software', 'Word Processing Basics', 'Introduction to Spreadsheets', 'Internet and Communication'],
+  'Bangladesh & Global Studies (Class 7)': [
+    'History of Bengal',
+    "Bangladesh's Government Structure",
+    'South Asia',
+    'Climate and Environment',
+  ],
+
+  'Bangla (Class 8)': ['Prose (গদ্য)', 'Poetry (কবিতা)', 'Drama Basics', 'Essay Writing'],
+  'English (Class 8)': ['Advanced Grammar', 'Comprehension and Analysis', 'Formal Letter Writing', 'Essay Composition'],
+  'General Mathematics (Class 8)': [
+    'Rational Numbers',
+    'Linear Equations',
+    'Geometry: Circles and Polygons',
+    'Mensuration',
+    'Statistics Basics',
+    'Set Theory Introduction',
+  ],
+  'General Science (Class 8)': [
+    'Chemical Reactions',
+    'Electricity and Magnetism',
+    'Human Body Systems',
+    'Genetics Basics',
+    'Energy Resources',
+    'Space and the Universe',
+  ],
+  'General ICT (Class 8)': ['Programming Basics (Block Coding)', 'Database Concepts', 'Web Browsing and Safety', 'Multimedia Tools'],
+  'Bangladesh & Global Studies (Class 8)': [
+    'Liberation War of Bangladesh',
+    "Bangladesh's Economy",
+    'International Organizations',
+    'Global Issues and Bangladesh',
+  ],
+
   'History of Bangladesh': ['Ancient Bengal', 'Sultanate and Mughal Period', 'British Colonial Period', 'Pakistan Period and Language Movement', 'Liberation War of 1971'],
   'Civics & Good Governance': ['Introduction to Civics', 'State and Government', 'Citizenship and Fundamental Rights', 'Democracy and Good Governance', 'Local Government in Bangladesh'],
   'Economics 1st Paper': ['Introduction to Economics', 'Demand and Supply', 'Production and Cost', 'Market Structure', 'National Income'],
@@ -266,13 +337,34 @@ const sscArtsExtra = ['History of Bangladesh', 'Civics & Good Governance', 'Econ
 const sscCommerceExtra = ['Accounting 1st Paper', 'Accounting 2nd Paper', 'Finance & Banking', 'Business Organization & Management'];
 const hscCommonSubjects = ['Bangla 1st Paper', 'Bangla 2nd Paper', 'English 1st Paper', 'English 2nd Paper', 'ICT'];
 
-// Class 6-8 doesn't split by group (explicitly not wanted per the spec) — same subject
-// list reused across classes 6/7/8, each attached to that class's own leaf category.
-// Names are deliberately distinct from the SSC/HSC paper names above (e.g. "Mathematics"
-// vs "Mathematics") so they don't accidentally inherit SSC-level chapter content from
-// CHAPTERS_BY_SUBJECT — these are lighter, grade-appropriate placeholders the admin will
-// replace with real class-by-class content.
-const class6to8Subjects = ['Bangla', 'English', 'General Mathematics', 'General Science', 'General ICT', 'Bangladesh & Global Studies (Junior)'];
+// Class 6-8 doesn't split by group (explicitly not wanted per the spec), but each grade
+// does get its own subject rows with grade-specific names (e.g. "Bangla (Class 6)" vs
+// "Bangla (Class 7)") so their chapter content actually differs by year instead of all
+// three grades sharing one identical chapter list — see CHAPTERS_BY_SUBJECT above.
+const class6Subjects = [
+  'Bangla (Class 6)',
+  'English (Class 6)',
+  'General Mathematics (Class 6)',
+  'General Science (Class 6)',
+  'General ICT (Class 6)',
+  'Bangladesh & Global Studies (Class 6)',
+];
+const class7Subjects = [
+  'Bangla (Class 7)',
+  'English (Class 7)',
+  'General Mathematics (Class 7)',
+  'General Science (Class 7)',
+  'General ICT (Class 7)',
+  'Bangladesh & Global Studies (Class 7)',
+];
+const class8Subjects = [
+  'Bangla (Class 8)',
+  'English (Class 8)',
+  'General Mathematics (Class 8)',
+  'General Science (Class 8)',
+  'General ICT (Class 8)',
+  'Bangladesh & Global Studies (Class 8)',
+];
 
 // Admission subjects reuse HSC-level paper names where the content overlaps (Bangladeshi
 // admission tests are set at HSC syllabus level), so they pick up the same seeded chapters.
@@ -323,9 +415,9 @@ async function main() {
   // migration; ADMISSION has no ClassTier equivalent so those rows default to HSC, the
   // closest legacy tier, since admission tests are set at HSC syllabus level).
   const subjectRows: { name: string; classTier: 'CLASS_6_TO_8' | 'SSC' | 'HSC'; group?: 'SCIENCE' | 'ARTS' | 'COMMERCE'; categoryId: string; order: number }[] = [
-    ...class6to8Subjects.map((name, i) => ({ name, classTier: 'CLASS_6_TO_8' as const, categoryId: class6.id, order: i })),
-    ...class6to8Subjects.map((name, i) => ({ name, classTier: 'CLASS_6_TO_8' as const, categoryId: class7.id, order: i })),
-    ...class6to8Subjects.map((name, i) => ({ name, classTier: 'CLASS_6_TO_8' as const, categoryId: class8.id, order: i })),
+    ...class6Subjects.map((name, i) => ({ name, classTier: 'CLASS_6_TO_8' as const, categoryId: class6.id, order: i })),
+    ...class7Subjects.map((name, i) => ({ name, classTier: 'CLASS_6_TO_8' as const, categoryId: class7.id, order: i })),
+    ...class8Subjects.map((name, i) => ({ name, classTier: 'CLASS_6_TO_8' as const, categoryId: class8.id, order: i })),
 
     ...[...sscCommonSubjects, ...sscScienceExtra].map((name, i) => ({ name, classTier: 'SSC' as const, group: 'SCIENCE' as const, categoryId: sscScience.id, order: i })),
     ...[...sscCommonSubjects, ...sscArtsExtra].map((name, i) => ({ name, classTier: 'SSC' as const, group: 'ARTS' as const, categoryId: sscArts.id, order: i })),

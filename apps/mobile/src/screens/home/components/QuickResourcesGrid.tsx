@@ -5,7 +5,8 @@
 // category" section, and Routine/Advice both live on the Routine tab.
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../../../theme/tokens';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { colors, pressDepth, radius, spacing, typography } from '../../../theme/tokens';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -16,18 +17,50 @@ interface Tile {
   onPress: () => void;
 }
 
-export function QuickResourcesGrid({ tiles }: { tiles: Tile[] }) {
+// Cycled by grid index (like QuickToolsRow) so the icon chips read as distinct shortcuts
+// rather than one repeated brand-color icon.
+const ACCENTS: { fg: string; bg: string }[] = [
+  { fg: colors.brandPrimary, bg: colors.brandPrimaryLight },
+  { fg: colors.coral, bg: colors.coralLight },
+  { fg: colors.mint, bg: colors.mintLight },
+  { fg: colors.sky, bg: colors.skyLight },
+  { fg: colors.accent, bg: colors.accentLight },
+  { fg: colors.premium, bg: colors.premiumLight },
+];
+
+function QuickResourceTile({ tile, accent }: { tile: Tile; accent: { fg: string; bg: string } }) {
+  const press = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ translateY: press.value }] }));
+
   return (
-    <View style={styles.grid}>
-      {tiles.map((tile) => (
-        <Pressable key={tile.key} style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]} onPress={tile.onPress}>
-          <View style={styles.iconWrap}>
-            <Ionicons name={tile.icon} size={20} color={colors.brandPrimary} />
+    <View style={styles.edgeWrap}>
+      <Pressable
+        onPress={tile.onPress}
+        onPressIn={() => {
+          press.value = withSpring(pressDepth, { damping: 14, stiffness: 260 });
+        }}
+        onPressOut={() => {
+          press.value = withSpring(0, { damping: 14, stiffness: 260 });
+        }}
+      >
+        <Animated.View style={[styles.tile, pressStyle]}>
+          <View style={[styles.iconWrap, { backgroundColor: accent.bg }]}>
+            <Ionicons name={tile.icon} size={20} color={accent.fg} />
           </View>
           <Text style={styles.label} numberOfLines={2}>
             {tile.label}
           </Text>
-        </Pressable>
+        </Animated.View>
+      </Pressable>
+    </View>
+  );
+}
+
+export function QuickResourcesGrid({ tiles }: { tiles: Tile[] }) {
+  return (
+    <View style={styles.grid}>
+      {tiles.map((tile, i) => (
+        <QuickResourceTile key={tile.key} tile={tile} accent={ACCENTS[i % ACCENTS.length]} />
       ))}
     </View>
   );
@@ -35,24 +68,22 @@ export function QuickResourcesGrid({ tiles }: { tiles: Tile[] }) {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  // `width` sits on the edge wrapper (not the pressable tile) so the 3:1 grid math stays
+  // simple — the tile itself just fills its wrapper.
+  edgeWrap: { width: '31%', borderRadius: radius.md, paddingBottom: pressDepth, backgroundColor: colors.borderStrong },
   tile: {
-    width: '31%',
     aspectRatio: 1,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
     padding: spacing.xs,
   },
-  tilePressed: { opacity: 0.7, transform: [{ scale: 0.98 }] },
   iconWrap: {
     width: 36,
     height: 36,
     borderRadius: radius.sm,
-    backgroundColor: colors.brandPrimaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },

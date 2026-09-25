@@ -1,11 +1,13 @@
 // Shared pressable button used across the app, with primary/secondary/ghost/gradient
 // visual variants plus built-in loading and disabled states so screens don't reimplement
-// them. All variants share a Reanimated spring "press bounce" (scale down slightly on
-// press-in, spring back on release) instead of the old opacity-only pressed state.
+// them. `primary`/`secondary`/`gradient` use the app's "3D press" signature — a solid
+// color edge that the button visually sits on top of and sinks into on press, springing
+// back on release — instead of a scale-only bounce. `ghost` (a low-emphasis text button)
+// stays edge-less so it doesn't compete with a screen's real actions.
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { colors, glow, gradients, radius, spacing, typography } from '../theme/tokens';
+import { colors, gradients, pressDepth, radius, spacing, typography } from '../theme/tokens';
 
 interface ButtonProps {
   label: string;
@@ -17,81 +19,101 @@ interface ButtonProps {
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const PRESS_SPRING = { damping: 14, stiffness: 260 };
+
+// Per-variant surface/edge colors, including a desaturated flat-gray pair for the
+// disabled state (rather than a blanket opacity, which would muddy the crisp edge).
+function getColors(variant: ButtonProps['variant'], isDisabled: boolean) {
+  if (isDisabled) {
+    return {
+      surface: colors.surfaceMuted,
+      edge: colors.border,
+      label: colors.textMuted,
+    };
+  }
+  switch (variant) {
+    case 'secondary':
+      return { surface: colors.surface, edge: colors.borderStrong, label: colors.brandPrimary };
+    case 'ghost':
+      return { surface: 'transparent', edge: 'transparent', label: colors.brandPrimary };
+    case 'gradient':
+      return { surface: colors.brandPrimary, edge: colors.brandPrimaryDark, label: colors.textOnBrand };
+    case 'primary':
+    default:
+      return { surface: colors.brandPrimary, edge: colors.brandPrimaryDark, label: colors.textOnBrand };
+  }
+}
 
 // Renders one of four visual styles (filled/outlined/text-only/gradient) and swaps its
 // label for a spinner while `loading`. Disabled whenever explicitly `disabled` or
 // `loading`, so callers don't need to remember to disable it themselves during async
-// actions. `gradient` is the highest-attention variant (aurora indigo->violet + a
-// colored glow shadow) — meant for a screen's single primary call-to-action, not every
-// button, so the app doesn't lose visual hierarchy.
+// actions. `gradient` is the highest-attention variant (aurora indigo->violet fill) —
+// meant for a screen's single primary call-to-action, not every button, so the app
+// doesn't lose visual hierarchy.
 export function Button({ label, onPress, variant = 'primary', loading, disabled, style }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const isLight = variant === 'primary' || variant === 'gradient'; // variants with a dark-enough fill for white text/spinner
-  const scale = useSharedValue(1);
+  const isSecondary = variant === 'secondary';
+  const isGhost = variant === 'ghost';
+  const isGradient = variant === 'gradient' && !isDisabled;
+  const tone = getColors(variant, !!isDisabled);
+  const press = useSharedValue(0);
 
-  // Spring scale-down on press-in / spring back on release, run on the UI thread so it
-  // stays smooth even while `onPress`'s async work is in flight on the JS thread.
-  const bounceStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ translateY: press.value }] }));
   const onPressIn = () => {
-    scale.value = withSpring(0.96, { damping: 14, stiffness: 220 });
+    if (isGhost) return;
+    press.value = withSpring(pressDepth, PRESS_SPRING);
   };
   const onPressOut = () => {
-    scale.value = withSpring(1, { damping: 14, stiffness: 220 });
+    if (isGhost) return;
+    press.value = withSpring(0, PRESS_SPRING);
   };
 
   const content = loading ? (
-    <ActivityIndicator color={isLight ? colors.textOnBrand : colors.brandPrimary} />
+    <ActivityIndicator color={tone.label} />
   ) : (
-    <Text
-      style={[
-        styles.label,
-        isLight && styles.labelPrimary,
-        variant === 'secondary' && styles.labelSecondary,
-        variant === 'ghost' && styles.labelGhost,
-      ]}
-    >
-      {label}
-    </Text>
+    <Text style={[styles.label, { color: tone.label }]}>{label}</Text>
   );
 
-  if (variant === 'gradient') {
+  // Ghost buttons are a flat text tap — no edge/lip, just a gentle opacity dip on press.
+  if (isGhost) {
     return (
-      <AnimatedPressable
+      <Pressable
         onPress={onPress}
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
         disabled={isDisabled}
-        style={[styles.gradientWrap, isDisabled && styles.disabled, bounceStyle, style]}
+        style={({ pressed }) => [styles.base, styles.ghostBase, pressed && styles.ghostPressed, style]}
       >
-        <LinearGradient colors={gradients.aurora} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientFill}>
-          {content}
-        </LinearGradient>
-      </AnimatedPressable>
+        {content}
+      </Pressable>
     );
   }
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
-      disabled={isDisabled}
-      style={[
-        styles.base,
-        variant === 'primary' && styles.primary,
-        variant === 'secondary' && styles.secondary,
-        variant === 'ghost' && styles.ghost,
-        isDisabled && styles.disabled,
-        bounceStyle,
-        style,
-      ]}
-    >
-      {content}
-    </AnimatedPressable>
+    <View style={[styles.edgeWrap, { backgroundColor: tone.edge }, style]}>
+      <AnimatedPressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} disabled={isDisabled} style={pressStyle}>
+        {isGradient ? (
+          <LinearGradient colors={gradients.aurora} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.base}>
+            {content}
+          </LinearGradient>
+        ) : (
+          <View
+            style={[
+              styles.base,
+              { backgroundColor: tone.surface },
+              isSecondary && { borderWidth: 1.5, borderColor: colors.brandPrimary },
+            ]}
+          >
+            {content}
+          </View>
+        )}
+      </AnimatedPressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // The edge/lip layer: same radius as the surface, with `pressDepth` of its own color
+  // reserved below via paddingBottom — the surface sinks down to meet it on press.
+  edgeWrap: { borderRadius: radius.md, paddingBottom: pressDepth },
   base: {
     height: 52,
     borderRadius: radius.md,
@@ -99,23 +121,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
-  primary: { backgroundColor: colors.brandPrimary },
-  secondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.brandPrimary },
-  ghost: { backgroundColor: 'transparent' },
-  // Outer wrap carries the colored shadow (must stay overflow: visible for the shadow to
-  // render); the LinearGradient inside clips its own corners.
-  gradientWrap: { borderRadius: radius.md, ...glow(colors.brandPrimary) },
-  gradientFill: {
-    height: 52,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    overflow: 'hidden',
-  },
-  disabled: { opacity: 0.5 },
+  ghostBase: { backgroundColor: 'transparent' },
+  ghostPressed: { opacity: 0.6 },
   label: { ...typography.bodyStrong },
-  labelPrimary: { color: colors.textOnBrand },
-  labelSecondary: { color: colors.brandPrimary },
-  labelGhost: { color: colors.brandPrimary },
 });

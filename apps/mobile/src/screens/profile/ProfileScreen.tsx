@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { PandaMascot } from '../../components/PandaMascot';
@@ -15,6 +15,32 @@ import { colors, radius, spacing, typography } from '../../theme/tokens';
 // screen, and the log-out action.
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'>;
+
+// One tappable nav row — built on the interactive `Card` (3D-press edge + sink), with a
+// solid-color icon chip in the row's own accent rather than a uniform gray circle.
+function NavRow({
+  icon,
+  accent,
+  label,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  accent: string;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Card onPress={onPress} accentColor={accent} style={styles.navRow}>
+      <View style={styles.navRowContent}>
+        <View style={[styles.navIconChip, { backgroundColor: accent }]}>
+          <Ionicons name={icon} size={20} color={colors.textOnBrand} />
+        </View>
+        <Text style={styles.performanceLabel}>{label}</Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+      </View>
+    </Card>
+  );
+}
 
 export function ProfileScreen({ navigation }: Props) {
   const me = useAuthStore((s) => s.me);
@@ -60,38 +86,11 @@ export function ProfileScreen({ navigation }: Props) {
         </Card>
       )}
 
-      <Pressable
-        style={({ pressed }) => [styles.performanceRow, pressed && styles.performanceRowPressed]}
-        onPress={() => navigation.navigate('Performance')}
-      >
-        <View style={styles.performanceIconWrap}>
-          <Ionicons name="trophy-outline" size={20} color={colors.premium} />
-        </View>
-        <Text style={styles.performanceLabel}>Performance & Ranking</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </Pressable>
-
-      <Pressable
-        style={({ pressed }) => [styles.performanceRow, pressed && styles.performanceRowPressed]}
-        onPress={() => navigation.navigate('About')}
-      >
-        <View style={styles.performanceIconWrap}>
-          <Ionicons name="information-circle-outline" size={20} color={colors.brandPrimary} />
-        </View>
-        <Text style={styles.performanceLabel}>About Us & Team</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </Pressable>
-
-      <Pressable
-        style={({ pressed }) => [styles.performanceRow, pressed && styles.performanceRowPressed]}
-        onPress={() => navigation.navigate('Contact')}
-      >
-        <View style={styles.performanceIconWrap}>
-          <Ionicons name="call-outline" size={20} color={colors.brandPrimary} />
-        </View>
-        <Text style={styles.performanceLabel}>Contact Us</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </Pressable>
+      <NavRow icon="trophy" accent={colors.premium} label="Performance & Ranking" onPress={() => navigation.navigate('Performance')} />
+      <NavRow icon="flame" accent={colors.coral} label="Your Journey" onPress={() => navigation.navigate('Journey')} />
+      <NavRow icon="bookmark" accent={colors.premium} label="Bookmarked Questions" onPress={() => navigation.navigate('Bookmarks')} />
+      <NavRow icon="information-circle" accent={colors.brandPrimary} label="About Us & Team" onPress={() => navigation.navigate('About')} />
+      <NavRow icon="call" accent={colors.brandPrimary} label="Contact Us" onPress={() => navigation.navigate('Contact')} />
 
       <Button label="Log out" variant="secondary" onPress={logout} style={styles.logout} />
     </ScreenContainer>
@@ -107,24 +106,16 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { ...typography.body, color: colors.textSecondary },
   value: { ...typography.bodyStrong, color: colors.textPrimary },
-  performanceRow: {
+  navRow: { marginTop: spacing.md },
+  navRowContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    marginTop: spacing.md,
   },
-  performanceRowPressed: { opacity: 0.7 },
-  performanceIconWrap: {
+  navIconChip: {
     width: 36,
     height: 36,
     borderRadius: radius.sm,
-    backgroundColor: colors.premiumLight,
     alignItems: 'center',
     justifyContent: 'center',
   },

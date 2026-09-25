@@ -1,6 +1,7 @@
 // Maps subject names to a color + icon pair used throughout the UI (subject cards, chips,
 // chapter headers, etc.) so each subject reads as visually distinct and consistent.
 import type { Ionicons } from '@expo/vector-icons';
+import { darken } from './tokens';
 
 // One subject's visual identity: an accent color, a light tint of it (for backgrounds),
 // an Ionicons glyph, and a diagonal gradient pair (for the subject-card grid) — the
@@ -12,21 +13,11 @@ export interface SubjectVisual {
   gradient: [string, string];
 }
 
-// Darkens a "#rrggbb" hex color by `amount` (0-1) towards black — used to derive each
-// subject card's gradient end-stop from its single accent color instead of hand-picking a
-// second hex per subject.
-function darken(hex: string, amount: number): string {
-  const num = parseInt(hex.slice(1), 16);
-  const r = Math.round(((num >> 16) & 0xff) * (1 - amount));
-  const g = Math.round(((num >> 8) & 0xff) * (1 - amount));
-  const b = Math.round((num & 0xff) * (1 - amount));
-  return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-}
-
 // Wraps a bare { color, light, icon } triple with its derived `gradient`, so the tables
-// below stay focused on the one hex each subject actually needs to pick.
+// below stay focused on the one hex each subject actually needs to pick. Darken ratio
+// pushed from 0.35 to 0.42 for a punchier, more saturated second stop (bold/vibrant pass).
 function v(color: string, light: string, icon: keyof typeof Ionicons.glyphMap): SubjectVisual {
-  return { color, light, icon, gradient: [color, darken(color, 0.35)] };
+  return { color, light, icon, gradient: [color, darken(color, 0.42)] };
 }
 
 // Keyword-matched so it works across SSC/HSC papers ("Physics 1st Paper", "Physics 2nd Paper", …)

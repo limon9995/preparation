@@ -3,6 +3,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../api/client';
+import { AnswerOption } from '../../components/AnswerOption';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { FadeIn } from '../../components/FadeIn';
@@ -139,14 +140,20 @@ export function ExamAttemptScreen({ route, navigation }: Props) {
   return (
     <ScreenContainer>
       <View style={styles.timerRow}>
-        {/* Pulses the timer text as an urgency cue once 10 seconds remain,
-            and colors it red under 30 seconds even without the pulse. */}
+        {/* A graduated colored pill badge (not just text color) so time pressure escalates
+            visibly: brand tint with plenty left, amber under 30s, pulsing red under 10s. */}
         {remainingSeconds <= 10 ? (
           <Pulse>
-            <Text style={[styles.timer, styles.timerLow]}>{formatTime(remainingSeconds)}</Text>
+            <View style={[styles.timerBadge, styles.timerBadgeDanger]}>
+              <Text style={[styles.timerText, styles.timerTextOnColor]}>{formatTime(remainingSeconds)}</Text>
+            </View>
           </Pulse>
         ) : (
-          <Text style={[styles.timer, remainingSeconds < 30 && styles.timerLow]}>{formatTime(remainingSeconds)}</Text>
+          <View style={[styles.timerBadge, remainingSeconds < 30 ? styles.timerBadgeWarn : styles.timerBadgeNormal]}>
+            <Text style={[styles.timerText, remainingSeconds < 30 ? styles.timerTextOnColor : styles.timerTextNormal]}>
+              {formatTime(remainingSeconds)}
+            </Text>
+          </View>
         )}
         <Text style={styles.progress}>
           {answeredCount}/{attempt.questions.length} answered
@@ -166,9 +173,16 @@ export function ExamAttemptScreen({ route, navigation }: Props) {
           <Pressable
             key={q.questionId}
             onPress={() => setIndex(i)}
-            style={[styles.pill, i === index && styles.pillActive, q.selectedOption && styles.pillAnswered]}
+            style={[styles.pill, !!q.selectedOption && styles.pillAnswered, i === index && styles.pillActiveRing]}
           >
-            <Text style={[styles.pillLabel, i === index && styles.pillLabelActive]}>{i + 1}</Text>
+            <Text
+              style={[
+                styles.pillLabel,
+                q.selectedOption ? styles.pillLabelAnswered : i === index && styles.pillLabelActive,
+              ]}
+            >
+              {i + 1}
+            </Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -183,14 +197,13 @@ export function ExamAttemptScreen({ route, navigation }: Props) {
                 const optionText = question[`option${opt}` as const];
                 const isSelected = opt === question.selectedOption;
                 return (
-                  <Pressable
+                  <AnswerOption
                     key={opt}
+                    label={opt}
+                    text={optionText}
+                    state={isSelected ? 'selected' : 'default'}
                     onPress={() => onSelect(opt)}
-                    style={({ pressed }) => [styles.option, isSelected && styles.optionSelected, pressed && styles.optionPressed]}
-                  >
-                    <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>{opt}</Text>
-                    <Text style={styles.optionText}>{optionText}</Text>
-                  </Pressable>
+                  />
                 );
               })}
             </View>
@@ -214,8 +227,13 @@ const styles = StyleSheet.create({
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   loadingText: { ...typography.body, color: colors.textSecondary },
   timerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.md },
-  timer: { ...typography.h1, color: colors.brandPrimary, fontVariant: ['tabular-nums'] },
-  timerLow: { color: colors.danger },
+  timerBadge: { borderRadius: radius.pill, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  timerBadgeNormal: { backgroundColor: colors.brandPrimaryLight },
+  timerBadgeWarn: { backgroundColor: colors.accent },
+  timerBadgeDanger: { backgroundColor: colors.danger },
+  timerText: { ...typography.h1, fontVariant: ['tabular-nums'] },
+  timerTextNormal: { color: colors.brandPrimary },
+  timerTextOnColor: { color: colors.textOnBrand },
   progress: { ...typography.caption, color: colors.textSecondary },
   pillScroll: { flexGrow: 0 },
   pillRow: { gap: spacing.xs, paddingVertical: spacing.md },
@@ -225,34 +243,20 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
   },
-  pillActive: { borderColor: colors.brandPrimary, borderWidth: 2 },
-  pillAnswered: { backgroundColor: colors.brandPrimaryLight },
+  pillActiveRing: { borderColor: colors.brandPrimary, borderWidth: 2 },
+  pillAnswered: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
   pillLabel: { ...typography.captionStrong, color: colors.textSecondary },
+  pillLabelAnswered: { color: colors.textOnBrand },
   pillLabelActive: { color: colors.brandPrimary },
   card: { gap: spacing.md },
   questionLabel: { ...typography.captionStrong, color: colors.textSecondary },
   questionText: { ...typography.h2, color: colors.textPrimary },
   options: { gap: spacing.sm },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  optionSelected: { borderColor: colors.brandPrimary, backgroundColor: colors.brandPrimaryLight },
-  optionPressed: { opacity: 0.8 },
-  optionLabel: { ...typography.captionStrong, color: colors.textSecondary, width: 20 },
-  optionLabelSelected: { color: colors.brandPrimary },
-  optionText: { ...typography.body, color: colors.textPrimary, flex: 1 },
   navRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg, marginBottom: spacing.lg },
   navButton: { flex: 1 },
 });

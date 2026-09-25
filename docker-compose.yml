@@ -1,15 +1,16 @@
 services:
-  postgres:
-    image: postgres:16-alpine
+  mysql:
+    image: mariadb:10.11
     restart: unless-stopped
     environment:
-      POSTGRES_USER: prepstation
-      POSTGRES_PASSWORD: prepstation
-      POSTGRES_DB: prepstation
+      MARIADB_USER: prepstation
+      MARIADB_PASSWORD: prepstation
+      MARIADB_DATABASE: prepstation
+      MARIADB_ROOT_PASSWORD: prepstation_root_dev
     ports:
-      - "5434:5432"
+      - "3307:3306"
     volumes:
-      - prepstation_pg_data:/var/lib/postgresql/data
+      - prepstation_mysql_data:/var/lib/mysql
 
 volumes:
-  prepstation_pg_data:
+  prepstation_mysql_data:

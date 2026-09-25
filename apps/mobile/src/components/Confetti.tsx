@@ -1,10 +1,11 @@
 // Thin wrapper around lottie-react-native for one-shot celebration bursts (exam pass,
 // streak milestones). NOTE: unlike the rest of this app's animation (all Reanimated,
 // works in plain Expo Go), Lottie needs a custom dev client build — it isn't part of
-// Expo Go's bundled native modules. This component is ready to use once (a) a dev client
-// is built and (b) a confetti .json (e.g. exported from lottiefiles.com) is added under
-// `apps/mobile/assets/lottie/` and passed in as `source`; wiring it into a specific
-// screen (e.g. ExamResultScreen on a pass) is left for that follow-up.
+// Expo Go's bundled native modules. `expo-dev-client` is installed and an `eas.json`
+// "development" build profile is set up; run `eas build --profile development` (or
+// `npx expo run:android` / `run:ios` locally) to get a build that can actually render
+// this. Wired into ExamResultScreen (score >= 90%) and JourneyScreen (league tier-up)
+// via `apps/mobile/assets/lottie/confetti.json`.
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import LottieView, { LottieViewProps } from 'lottie-react-native';

@@ -10,11 +10,12 @@
 // WebSockets; scoring includes a speed bonus, Kahoot-style. Ranking/premium are later.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "rhel-openssl-1.1.x", "debian-openssl-3.0.x", "debian-openssl-1.0.x"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -111,6 +112,7 @@ model User {
   liveSessionsHosted LiveSession[]     @relation("LiveSessionHost")
   liveParticipations LiveParticipant[]
   liveAnswers        LiveAnswer[]
+  bookmarks          Bookmark[]
 
   @@map("users")
 }
@@ -218,9 +220,26 @@ model Question {
   order         Int            @default(0)
 
   examQuestions ExamQuestion[]
+  bookmarks     Bookmark[]
 
   @@index([chapterId])
   @@map("questions")
+}
+
+/// A student's saved/flagged MCQ question, for a "Bookmarked" review list — mirrors
+/// chorcha's question bookmark feature. Scoped to Question (MCQ) only for now, not
+/// CqQuestion; a CQ bookmark model would follow the identical shape if ever needed.
+model Bookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, questionId])
+  @@index([userId])
+  @@map("bookmarks")
 }
 
 /// Creative Question (সৃজনশীল প্রশ্ন): a shared stimulus/passage (উদ্দীপক) followed by four

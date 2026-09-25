@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, darken, pressDepth, radius, spacing, typography } from '../theme/tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -19,44 +19,47 @@ interface InstitutionCardProps {
 }
 
 export function InstitutionCard({ name, logoUrl, count, countLabel, gradient, onPress }: InstitutionCardProps) {
-  const scale = useSharedValue(1);
-  const bounceStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const press = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ translateY: press.value }] }));
+  const edgeColor = darken(gradient[1], 0.18);
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      onPressIn={() => {
-        scale.value = withSpring(0.96, { damping: 14, stiffness: 220 });
-      }}
-      onPressOut={() => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 220 });
-      }}
-      style={[styles.wrap, bounceStyle]}
-    >
-      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
-        <View style={styles.logoWrap}>
-          {logoUrl ? (
-            <Image source={{ uri: logoUrl }} style={styles.logo} resizeMode="contain" />
-          ) : (
-            <Ionicons name="school-outline" size={28} color={colors.textSecondary} />
-          )}
-        </View>
-        <Text style={styles.name} numberOfLines={2}>
-          {name}
-        </Text>
-        <View style={styles.badge}>
-          <Ionicons name="document-text-outline" size={12} color={colors.textPrimary} />
-          <Text style={styles.badgeText}>
-            {count} {countLabel}
+    <View style={[styles.wrap, { backgroundColor: edgeColor }]}>
+      <AnimatedPressable
+        onPress={onPress}
+        onPressIn={() => {
+          press.value = withSpring(pressDepth, { damping: 14, stiffness: 260 });
+        }}
+        onPressOut={() => {
+          press.value = withSpring(0, { damping: 14, stiffness: 260 });
+        }}
+        style={pressStyle}
+      >
+        <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+          <View style={styles.logoWrap}>
+            {logoUrl ? (
+              <Image source={{ uri: logoUrl }} style={styles.logo} resizeMode="contain" />
+            ) : (
+              <Ionicons name="school-outline" size={28} color={colors.textSecondary} />
+            )}
+          </View>
+          <Text style={styles.name} numberOfLines={2}>
+            {name}
           </Text>
-        </View>
-      </LinearGradient>
-    </AnimatedPressable>
+          <View style={styles.badge}>
+            <Ionicons name="document-text-outline" size={12} color={colors.textPrimary} />
+            <Text style={styles.badgeText}>
+              {count} {countLabel}
+            </Text>
+          </View>
+        </LinearGradient>
+      </AnimatedPressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1 },
+  wrap: { flex: 1, borderRadius: radius.lg, paddingBottom: pressDepth },
   card: {
     aspectRatio: 0.95,
     borderRadius: radius.lg,

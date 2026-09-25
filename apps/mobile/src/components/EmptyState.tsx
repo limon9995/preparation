@@ -3,21 +3,23 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { PandaMascot } from './PandaMascot';
 import { Pulse } from './Pulse';
-import { colors, spacing, typography } from '../theme/tokens';
+import { colors, radius, spacing, typography } from '../theme/tokens';
 
 interface EmptyStateProps {
   title: string;
   subtitle?: string;
 }
 
-// Renders a gently pulsing mascot with a title and optional subtitle, for use wherever
-// a screen has no data to display.
+// Renders a gently pulsing mascot (on a soft tinted "poster" circle) with a title and
+// optional subtitle, for use wherever a screen has no data to display.
 export function EmptyState({ title, subtitle }: EmptyStateProps) {
   return (
     <View style={styles.wrap}>
-      <Pulse>
-        <PandaMascot pose="empty" size={72} />
-      </Pulse>
+      <View style={styles.tintCircle}>
+        <Pulse>
+          <PandaMascot pose="empty" size={96} />
+        </Pulse>
+      </View>
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
@@ -25,7 +27,15 @@ export function EmptyState({ title, subtitle }: EmptyStateProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.sm },
-  title: { ...typography.bodyStrong, color: colors.textPrimary, textAlign: 'center' },
+  wrap: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.md },
+  tintCircle: {
+    width: 132,
+    height: 132,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandPrimaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { ...typography.h2, color: colors.textPrimary, textAlign: 'center' },
   subtitle: { ...typography.caption, color: colors.textSecondary, textAlign: 'center' },
 });

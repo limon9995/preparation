@@ -1,15 +1,20 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { QuestionDto, QuestionOption } from '@prepstation/shared-types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { AnswerOption } from '../../components/AnswerOption';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { Confetti } from '../../components/Confetti';
 import { EmptyState } from '../../components/EmptyState';
 import { FadeIn } from '../../components/FadeIn';
 import { PandaMascot } from '../../components/PandaMascot';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import type { LibraryStackParamList } from '../../navigation/LibraryNavigator';
+import { offlineStore } from '../../store/offlineStore';
 import { colors, radius, spacing, typography } from '../../theme/tokens';
 
 // Untimed, self-paced practice mode for a chapter's question bank (as
@@ -25,15 +30,69 @@ const OPTIONS: QuestionOption[] = ['A', 'B', 'C', 'D'];
 // past the end of the array is the sentinel for "practice complete", which
 // is how the summary screen below is triggered rather than a separate flag.
 export function QuestionBankScreen({ route }: Props) {
-  const { chapterId } = route.params;
+  const { chapterId, chapterName } = route.params;
   const [questions, setQuestions] = useState<QuestionDto[] | null>(null);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<QuestionOption | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
+  const [isOfflineCopy, setIsOfflineCopy] = useState(false);
+  const [isDownloaded, setIsDownloaded] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  // Bookmarked-state is tracked purely client-side per question id, optimistically toggled
+  // on tap — there's no bulk "is this question bookmarked" endpoint, so it starts empty and
+  // only reflects taps made during this session rather than a student's full saved history
+  // (that full list lives on the separate BookmarksScreen).
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    api.getQuestions(chapterId).then(setQuestions);
+    offlineStore.isDownloaded('mcq', chapterId).then(setIsDownloaded);
+    // Network first; only fall back to a locally cached copy (if one was downloaded
+    // earlier) when the request can't reach the server at all — a real ApiError (bad
+    // chapter id, server 500, etc.) should surface normally, not silently swap to cache.
+    api
+      .getQuestions(chapterId)
+      .then(setQuestions)
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = await offlineStore.getContent<QuestionDto[]>('mcq', chapterId);
+          if (cached) {
+            setQuestions(cached);
+            setIsOfflineCopy(true);
+            return;
+          }
+        }
+        throw err;
+      });
   }, [chapterId]);
+
+  const onDownload = async () => {
+    if (!questions || downloading) return;
+    setDownloading(true);
+    try {
+      await offlineStore.download({ id: chapterId, type: 'mcq', title: chapterName, subtitle: 'MCQ Question Bank' }, questions);
+      setIsDownloaded(true);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const onToggleBookmark = (questionId: string) => {
+    setBookmarkedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(questionId)) next.delete(questionId);
+      else next.add(questionId);
+      return next;
+    });
+    api.toggleBookmark(questionId).catch(() => {
+      // Revert on failure so the icon doesn't lie about server state.
+      setBookmarkedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(questionId)) next.delete(questionId);
+        else next.add(questionId);
+        return next;
+      });
+    });
+  };
 
   if (!questions) {
     return (
@@ -52,14 +111,17 @@ export function QuestionBankScreen({ route }: Props) {
   }
 
   if (index >= questions.length) {
+    const strongScore = questions.length > 0 && correctCount / questions.length >= 0.9;
     return (
       <ScreenContainer>
+        {strongScore && <Confetti source={require('../../../assets/lottie/confetti.json')} />}
         <View style={styles.doneWrap}>
           <PandaMascot pose="celebration" size={96} />
           <Text style={styles.doneTitle}>Nice work!</Text>
-          <Text style={styles.doneSubtitle}>
-            {correctCount} / {questions.length} correct
-          </Text>
+          <View style={styles.doneScoreRow}>
+            <AnimatedNumber value={correctCount} style={styles.doneSubtitle} />
+            <Text style={styles.doneSubtitle}> / {questions.length} correct</Text>
+          </View>
         </View>
       </ScreenContainer>
     );
@@ -86,13 +148,45 @@ export function QuestionBankScreen({ route }: Props) {
 
   return (
     <ScreenContainer>
-      <Text style={styles.progress}>
-        Question {index + 1} of {questions.length}
-      </Text>
+      <View style={styles.topRow}>
+        <Text style={styles.progress}>
+          Question {index + 1} of {questions.length}
+        </Text>
+        {isOfflineCopy ? (
+          <View style={styles.offlineBadge}>
+            <Ionicons name="cloud-offline-outline" size={14} color={colors.textSecondary} />
+            <Text style={styles.offlineBadgeText}>Offline copy</Text>
+          </View>
+        ) : (
+          <Pressable onPress={onDownload} disabled={downloading || isDownloaded} hitSlop={8} style={styles.downloadButton}>
+            <Ionicons
+              name={isDownloaded ? 'checkmark-circle' : 'cloud-download-outline'}
+              size={16}
+              color={isDownloaded ? colors.success : colors.brandPrimary}
+            />
+            <Text style={[styles.downloadButtonText, isDownloaded && { color: colors.success }]}>
+              {isDownloaded ? 'Saved offline' : downloading ? 'Saving…' : 'Save offline'}
+            </Text>
+          </Pressable>
+        )}
+      </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <FadeIn key={question.id} distance={10}>
           <Card style={styles.card}>
-            <Text style={styles.questionText}>{question.text}</Text>
+            <View style={styles.questionHeader}>
+              <Text style={[styles.questionText, styles.questionTextFlex]}>{question.text}</Text>
+              <Pressable
+                onPress={() => onToggleBookmark(question.id)}
+                hitSlop={8}
+                style={styles.bookmarkButton}
+              >
+                <Ionicons
+                  name={bookmarkedIds.has(question.id) ? 'bookmark' : 'bookmark-outline'}
+                  size={22}
+                  color={bookmarkedIds.has(question.id) ? colors.premium : colors.textMuted}
+                />
+              </Pressable>
+            </View>
             <View style={styles.options}>
               {OPTIONS.map((opt) => {
                 const optionText = question[`option${opt}` as const];
@@ -101,19 +195,13 @@ export function QuestionBankScreen({ route }: Props) {
                 const showResult = selected !== null;
 
                 return (
-                  <Pressable
+                  <AnswerOption
                     key={opt}
-                    onPress={() => onSelect(opt)}
-                    style={({ pressed }) => [
-                      styles.option,
-                      showResult && isCorrect && styles.optionCorrect,
-                      showResult && isSelected && !isCorrect && styles.optionWrong,
-                      pressed && !showResult && styles.optionPressed,
-                    ]}
-                  >
-                    <Text style={styles.optionLabel}>{opt}</Text>
-                    <Text style={styles.optionText}>{optionText}</Text>
-                  </Pressable>
+                    label={opt}
+                    text={optionText}
+                    state={showResult ? (isCorrect ? 'correct' : isSelected ? 'wrong' : 'default') : 'default'}
+                    onPress={showResult ? undefined : () => onSelect(opt)}
+                  />
                 );
               })}
             </View>
@@ -138,31 +226,39 @@ export function QuestionBankScreen({ route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  progress: { ...typography.captionStrong, color: colors.textSecondary, marginTop: spacing.md, marginBottom: spacing.sm },
-  scroll: { flexGrow: 1 },
-  card: { gap: spacing.md },
-  questionText: { ...typography.h2, color: colors.textPrimary },
-  options: { gap: spacing.sm },
-  option: {
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
-  optionCorrect: { borderColor: colors.success, backgroundColor: colors.successLight },
-  optionWrong: { borderColor: colors.danger, backgroundColor: colors.dangerLight },
-  optionPressed: { opacity: 0.8 },
-  optionLabel: { ...typography.captionStrong, color: colors.textSecondary, width: 20 },
-  optionText: { ...typography.body, color: colors.textPrimary, flex: 1 },
+  progress: { ...typography.captionStrong, color: colors.textSecondary },
+  downloadButton: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  downloadButtonText: { ...typography.caption, color: colors.brandPrimary },
+  offlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  offlineBadgeText: { ...typography.caption, color: colors.textSecondary },
+  scroll: { flexGrow: 1 },
+  card: { gap: spacing.md },
+  questionHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  questionText: { ...typography.h2, color: colors.textPrimary },
+  questionTextFlex: { flex: 1 },
+  bookmarkButton: { padding: 2 },
+  options: { gap: spacing.sm },
   explanationBox: { backgroundColor: colors.brandPrimaryLight, borderRadius: radius.md, padding: spacing.md, gap: 4 },
   explanationLabel: { ...typography.captionStrong, color: colors.brandPrimary },
   explanationText: { ...typography.body, color: colors.textPrimary },
   next: { marginTop: spacing.lg },
   doneWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   doneTitle: { ...typography.h1, color: colors.textPrimary },
+  doneScoreRow: { flexDirection: 'row' },
   doneSubtitle: { ...typography.body, color: colors.textSecondary },
 });

@@ -3,8 +3,11 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../api/client';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { AnswerOption } from '../../components/AnswerOption';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { Confetti } from '../../components/Confetti';
 import { EmptyState } from '../../components/EmptyState';
 import { FadeIn } from '../../components/FadeIn';
 import { MascotArt, type MascotScene } from '../../components/MascotArt';
@@ -25,9 +28,14 @@ const OPTIONS = ['A', 'B', 'C', 'D'] as const;
 export function ExamResultScreen({ route, navigation }: Props) {
   const { attemptId } = route.params;
   const [result, setResult] = useState<AttemptResultDto | null>(null);
+  const [showConfetti, setShowConfetti] = useState(false);
 
   useEffect(() => {
-    api.getAttemptResult(attemptId).then(setResult);
+    api.getAttemptResult(attemptId).then((r) => {
+      setResult(r);
+      const p = r.totalMarks ? Math.round(((r.score ?? 0) / r.totalMarks) * 100) : 0;
+      if (p >= 90) setShowConfetti(true);
+    });
   }, [attemptId]);
 
   if (!result) {
@@ -51,26 +59,30 @@ export function ExamResultScreen({ route, navigation }: Props) {
 
   return (
     <ScreenContainer>
+      {showConfetti && (
+        <Confetti source={require('../../../assets/lottie/confetti.json')} onDone={() => setShowConfetti(false)} />
+      )}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <FadeIn style={styles.summaryWrap} distance={16}>
           <MascotArt scene={heroScene} width={160} />
-          <Text style={styles.scoreText}>
-            {result.score} / {result.totalMarks}
-          </Text>
+          <View style={styles.scoreRow}>
+            <AnimatedNumber value={result.score ?? 0} style={styles.scoreText} />
+            <Text style={styles.scoreText}> / {result.totalMarks}</Text>
+          </View>
           <Text style={styles.percentText}>{percent}% correct</Text>
         </FadeIn>
 
         <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={[styles.statValue, { color: colors.success }]}>{result.correctCount}</Text>
+          <View style={[styles.statBox, { backgroundColor: colors.successLight }]}>
+            <AnimatedNumber value={result.correctCount ?? 0} style={[styles.statValue, { color: colors.success }]} />
             <Text style={styles.statLabel}>Correct</Text>
           </View>
-          <View style={styles.statBox}>
-            <Text style={[styles.statValue, { color: colors.danger }]}>{result.wrongCount}</Text>
+          <View style={[styles.statBox, { backgroundColor: colors.dangerLight }]}>
+            <AnimatedNumber value={result.wrongCount ?? 0} style={[styles.statValue, { color: colors.danger }]} />
             <Text style={styles.statLabel}>Wrong</Text>
           </View>
-          <View style={styles.statBox}>
-            <Text style={[styles.statValue, { color: colors.textSecondary }]}>{result.skippedCount}</Text>
+          <View style={[styles.statBox, { backgroundColor: colors.surfaceMuted }]}>
+            <AnimatedNumber value={result.skippedCount ?? 0} style={[styles.statValue, { color: colors.textSecondary }]} />
             <Text style={styles.statLabel}>Skipped</Text>
           </View>
         </View>
@@ -91,18 +103,13 @@ export function ExamResultScreen({ route, navigation }: Props) {
                   // the student's own pick in red only when it was wrong
                   // (a correct selection just gets the green "correct" style).
                   return (
-                    <View
+                    <AnswerOption
                       key={opt}
-                      style={[
-                        styles.reviewOption,
-                        isCorrect && styles.optionCorrect,
-                        isSelected && !isCorrect && styles.optionWrong,
-                      ]}
-                    >
-                      <Text style={styles.reviewOptionLabel}>{opt}</Text>
-                      <Text style={styles.reviewOptionText}>{optionText}</Text>
-                      {isSelected && <Text style={styles.yourAnswer}>Your answer</Text>}
-                    </View>
+                      label={opt}
+                      text={optionText}
+                      state={isCorrect ? 'correct' : isSelected ? 'wrong' : 'default'}
+                      showYourAnswer={isSelected}
+                    />
                   );
                 })}
               </View>
@@ -124,10 +131,11 @@ export function ExamResultScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   scroll: { paddingVertical: spacing.md, paddingBottom: spacing.xxxl, gap: spacing.xs },
   summaryWrap: { alignItems: 'center', gap: 4, marginBottom: spacing.lg },
+  scoreRow: { flexDirection: 'row' },
   scoreText: { ...typography.display, color: colors.textPrimary },
   percentText: { ...typography.body, color: colors.textSecondary },
-  statsRow: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: spacing.lg },
-  statBox: { alignItems: 'center' },
+  statsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  statBox: { flex: 1, alignItems: 'center', borderRadius: radius.lg, paddingVertical: spacing.md },
   statValue: { ...typography.h1 },
   statLabel: { ...typography.caption, color: colors.textSecondary },
   reviewTitle: { ...typography.h2, color: colors.textPrimary, marginBottom: spacing.sm },
@@ -135,21 +143,6 @@ const styles = StyleSheet.create({
   reviewCard: { gap: spacing.sm },
   reviewQuestionText: { ...typography.bodyStrong, color: colors.textPrimary },
   optionsWrap: { gap: spacing.xs },
-  reviewOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-  },
-  optionCorrect: { borderColor: colors.success, backgroundColor: colors.successLight },
-  optionWrong: { borderColor: colors.danger, backgroundColor: colors.dangerLight },
-  reviewOptionLabel: { ...typography.captionStrong, color: colors.textSecondary, width: 16 },
-  reviewOptionText: { ...typography.caption, color: colors.textPrimary, flex: 1 },
-  yourAnswer: { ...typography.label, color: colors.textMuted },
   explanationBox: { backgroundColor: colors.brandPrimaryLight, borderRadius: radius.sm, padding: spacing.sm },
   explanationText: { ...typography.caption, color: colors.textPrimary },
   done: { marginTop: spacing.lg },

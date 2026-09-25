@@ -4,7 +4,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { colors, radius, spacing, typography } from '../../../theme/tokens';
+import { colors, darken, pressDepth, radius, spacing, typography } from '../../../theme/tokens';
 
 interface QuickTool {
   key: string;
@@ -14,41 +14,42 @@ interface QuickTool {
 }
 
 // Cycled by list index so the row reads as a colorful set of distinct shortcuts (like a
-// row of app icons) instead of five identical indigo circles.
-const ACCENTS: { fg: string; bg: string }[] = [
-  { fg: colors.brandPrimary, bg: colors.brandPrimaryLight },
-  { fg: colors.coral, bg: colors.coralLight },
-  { fg: colors.mint, bg: colors.mintLight },
-  { fg: colors.sky, bg: colors.skyLight },
-  { fg: colors.accent, bg: colors.accentLight },
+// row of app icons) instead of five identical indigo circles. `edge` (a modest darkening
+// of `bg`, not a jump to the fully-saturated `fg`) is the tile's 3D-press lip color.
+const ACCENTS: { fg: string; bg: string; edge: string }[] = [
+  { fg: colors.brandPrimary, bg: colors.brandPrimaryLight, edge: darken(colors.brandPrimaryLight, 0.15) },
+  { fg: colors.coral, bg: colors.coralLight, edge: darken(colors.coralLight, 0.15) },
+  { fg: colors.mint, bg: colors.mintLight, edge: darken(colors.mintLight, 0.15) },
+  { fg: colors.sky, bg: colors.skyLight, edge: darken(colors.skyLight, 0.15) },
+  { fg: colors.accent, bg: colors.accentLight, edge: darken(colors.accentLight, 0.15) },
 ];
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-// A single tool's icon tile, with its own press-bounce (Reanimated spring) — split out
+// A single tool's icon tile, with the app's 3D-press sink (Reanimated spring) — split out
 // so each tile's animated shared value is scoped to that tile, not shared across the row.
-function QuickToolItem({ tool, accent }: { tool: QuickTool; accent: { fg: string; bg: string } }) {
-  const scale = useSharedValue(1);
-  const bounceStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+function QuickToolItem({ tool, accent }: { tool: QuickTool; accent: { fg: string; bg: string; edge: string } }) {
+  const press = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ translateY: press.value }] }));
 
   return (
-    <AnimatedPressable
+    <Pressable
       onPress={tool.onPress}
       onPressIn={() => {
-        scale.value = withSpring(0.9, { damping: 12, stiffness: 260 });
+        press.value = withSpring(pressDepth, { damping: 14, stiffness: 260 });
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, { damping: 12, stiffness: 260 });
+        press.value = withSpring(0, { damping: 14, stiffness: 260 });
       }}
       style={styles.item}
     >
-      <Animated.View style={[styles.iconWrap, { backgroundColor: accent.bg }, bounceStyle]}>
-        <Ionicons name={tool.icon} size={22} color={accent.fg} />
-      </Animated.View>
+      <View style={[styles.edgeWrap, { backgroundColor: accent.edge }]}>
+        <Animated.View style={[styles.iconWrap, { backgroundColor: accent.bg }, pressStyle]}>
+          <Ionicons name={tool.icon} size={22} color={accent.fg} />
+        </Animated.View>
+      </View>
       <Text style={styles.label} numberOfLines={2}>
         {tool.label}
       </Text>
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 
@@ -68,6 +69,7 @@ export function QuickToolsRow({ tools }: { tools: QuickTool[] }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   item: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  edgeWrap: { borderRadius: radius.lg, paddingBottom: pressDepth },
   iconWrap: {
     width: 52,
     height: 52,

@@ -27,6 +27,7 @@ import { TeamModule } from './team/team.module';
 import { MentorBrandsModule } from './mentor-brands/mentor-brands.module';
 import { SettingsModule } from './settings/settings.module';
 import { InstitutionsModule } from './institutions/institutions.module';
+import { BookmarksModule } from './bookmarks/bookmarks.module';
 
 // Top-level module wiring together all feature modules for the PrepStation API.
 @Module({
@@ -55,6 +56,7 @@ import { InstitutionsModule } from './institutions/institutions.module';
     MentorBrandsModule,
     SettingsModule,
     InstitutionsModule,
+    BookmarksModule,
   ],
   controllers: [AppController],
   // Registers ThrottlerGuard as a global guard so rate limiting applies to every route.

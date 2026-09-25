@@ -51,8 +51,8 @@ const styles = StyleSheet.create({
   subRow: { gap: spacing.xs, paddingTop: 2 },
   subChip: {
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },

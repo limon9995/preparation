@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
-import { PandaMascot } from '../../components/PandaMascot';
+import { MascotArt } from '../../components/MascotArt';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { TextField } from '../../components/TextField';
 import { useAuthStore } from '../../store/authStore';
@@ -40,7 +40,7 @@ export function LoginScreen({ navigation }: any) {
     <ScreenContainer>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <View style={styles.header}>
-          <PandaMascot pose="welcome" size={72} />
+          <MascotArt scene="hello" width={160} />
           <Text style={styles.title}>Welcome back</Text>
           <Text style={styles.subtitle}>Log in to continue your prep</Text>
         </View>

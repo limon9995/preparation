@@ -6,6 +6,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { AccountStatus, ClassTier, StudentGroup } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminUpdateStudentProfileDto } from './dto/admin-update-student-profile.dto';
+import { computeLeague } from './league';
 
 @Injectable()
 export class PerformanceService {
@@ -67,7 +68,9 @@ export class PerformanceService {
       rank = position >= 0 ? position + 1 : null;
     }
 
-    return { totalAttempts, averageScorePercent, bestSubject, subjectBreakdown, streakDays, rank, cohortSize };
+    const league = computeLeague(totalScore);
+
+    return { totalAttempts, averageScorePercent, bestSubject, subjectBreakdown, streakDays, rank, cohortSize, totalScore, league };
   }
 
   // Public leaderboard query, optionally scoped to a class tier/group and capped at `limit`.

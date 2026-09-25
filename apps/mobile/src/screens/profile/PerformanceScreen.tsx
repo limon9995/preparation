@@ -3,6 +3,7 @@ import type { LeaderboardEntryDto, MyPerformanceDto } from '@prepstation/shared-
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../api/client';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
 import { FadeIn } from '../../components/FadeIn';
@@ -57,15 +58,19 @@ export function PerformanceScreen() {
         <FadeIn distance={12}>
           <View style={styles.statsRow}>
             <Card style={styles.statCard}>
-              <Text style={styles.statValue}>{performance.rank ? `#${performance.rank}` : '—'}</Text>
+              {performance.rank ? (
+                <AnimatedNumber value={performance.rank} formatter={(n) => `#${n}`} style={styles.statValue} />
+              ) : (
+                <Text style={styles.statValue}>—</Text>
+              )}
               <Text style={styles.statLabel}>Rank{performance.cohortSize ? ` of ${performance.cohortSize}` : ''}</Text>
             </Card>
             <Card style={styles.statCard}>
-              <Text style={styles.statValue}>{performance.streakDays}</Text>
+              <AnimatedNumber value={performance.streakDays} style={styles.statValue} />
               <Text style={styles.statLabel}>Day streak</Text>
             </Card>
             <Card style={styles.statCard}>
-              <Text style={styles.statValue}>{performance.averageScorePercent}%</Text>
+              <AnimatedNumber value={performance.averageScorePercent} formatter={(n) => `${n}%`} style={styles.statValue} />
               <Text style={styles.statLabel}>Avg. score</Text>
             </Card>
           </View>
@@ -151,8 +156,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
@@ -168,8 +173,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },

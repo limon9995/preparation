@@ -143,6 +143,20 @@ export interface QuestionDto {
   order: number;
 }
 
+export interface ToggleBookmarkResultDto {
+  bookmarked: boolean;
+}
+
+/// One of a student's saved MCQ questions, with enough chapter/subject context to label it
+/// in a "Bookmarked" list without extra round trips.
+export interface BookmarkedQuestionDto {
+  bookmarkId: string;
+  bookmarkedAt: string;
+  question: QuestionDto;
+  chapterName: string;
+  subjectName: string;
+}
+
 /// Creative Question (সৃজনশীল প্রশ্ন): a stimulus/passage plus four sub-questions of rising
 /// difficulty — ক (knowledge, 1 mark), খ (comprehension, 2 marks), গ (application, 3 marks),
 /// ঘ (higher-order, 4 marks). No single "correct option"; each *Answer field is an optional
@@ -340,6 +354,16 @@ export interface SubjectPerformanceDto {
   averageScorePercent: number;
 }
 
+export type LeagueTier = 'IRON' | 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | 'DIAMOND';
+
+/// "Iron League"-style tier badge (chorcha clone, simplified) — a static score-threshold
+/// ladder, not a real weekly-cohort competitive league with promotion/demotion.
+export interface LeagueInfoDto {
+  tier: LeagueTier;
+  nextTierScore: number | null;
+  progress: number;
+}
+
 export interface MyPerformanceDto {
   totalAttempts: number;
   averageScorePercent: number;
@@ -348,6 +372,8 @@ export interface MyPerformanceDto {
   streakDays: number;
   rank: number | null;
   cohortSize: number;
+  totalScore: number;
+  league: LeagueInfoDto;
 }
 
 export interface LeaderboardEntryDto {

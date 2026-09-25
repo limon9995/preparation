@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import type { SubjectVisual } from '../theme/subjectVisuals';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, darken, pressDepth, radius, spacing, typography } from '../theme/tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -17,40 +17,46 @@ interface SubjectCardProps {
   onPress: () => void;
 }
 
+// A solid-color "lip" (darker than the gradient's own end-stop) sits behind the card;
+// pressing sinks the card down by `pressDepth` to meet it, springing back on release —
+// the same 3D-press mechanic as Button, applied to gradient tiles.
 export function SubjectCard({ name, chapterCount, visual, onPress }: SubjectCardProps) {
-  const scale = useSharedValue(1);
-  const bounceStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const press = useSharedValue(0);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ translateY: press.value }] }));
+  const edgeColor = darken(visual.gradient[1], 0.18);
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      onPressIn={() => {
-        scale.value = withSpring(0.96, { damping: 14, stiffness: 220 });
-      }}
-      onPressOut={() => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 220 });
-      }}
-      style={[styles.wrap, bounceStyle]}
-    >
-      <LinearGradient colors={visual.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
-        {/* Stands in for real subject artwork (a big, mostly-transparent glyph in the
-            corner) — the same effect as the reference app's illustrated backgrounds
-            without needing bespoke per-subject images. */}
-        <Ionicons name={visual.icon} size={84} color="rgba(255,255,255,0.18)" style={styles.watermark} />
-        <Text style={styles.name} numberOfLines={2}>
-          {name}
-        </Text>
-        <View style={styles.badge}>
-          <Ionicons name="book-outline" size={12} color={colors.textPrimary} />
-          <Text style={styles.badgeText}>{chapterCount}</Text>
-        </View>
-      </LinearGradient>
-    </AnimatedPressable>
+    <View style={[styles.wrap, { backgroundColor: edgeColor }]}>
+      <AnimatedPressable
+        onPress={onPress}
+        onPressIn={() => {
+          press.value = withSpring(pressDepth, { damping: 14, stiffness: 260 });
+        }}
+        onPressOut={() => {
+          press.value = withSpring(0, { damping: 14, stiffness: 260 });
+        }}
+        style={pressStyle}
+      >
+        <LinearGradient colors={visual.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+          {/* Stands in for real subject artwork (a big, mostly-transparent glyph in the
+              corner) — the same effect as the reference app's illustrated backgrounds
+              without needing bespoke per-subject images. */}
+          <Ionicons name={visual.icon} size={84} color="rgba(255,255,255,0.18)" style={styles.watermark} />
+          <Text style={styles.name} numberOfLines={2}>
+            {name}
+          </Text>
+          <View style={styles.badge}>
+            <Ionicons name="book-outline" size={12} color={colors.textPrimary} />
+            <Text style={styles.badgeText}>{chapterCount}</Text>
+          </View>
+        </LinearGradient>
+      </AnimatedPressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1 },
+  wrap: { flex: 1, borderRadius: radius.lg, paddingBottom: pressDepth },
   card: {
     aspectRatio: 0.95,
     borderRadius: radius.lg,

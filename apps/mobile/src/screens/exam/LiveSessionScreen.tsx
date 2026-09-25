@@ -9,10 +9,11 @@ import type {
 } from '@prepstation/shared-types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Socket } from 'socket.io-client';
 import { api } from '../../api/client';
 import { connectLiveSocket } from '../../api/liveSocket';
+import { AnswerOption } from '../../components/AnswerOption';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
@@ -243,10 +244,14 @@ export function LiveSessionScreen({ route }: Props) {
       <View style={styles.timerRow}>
         {remainingSeconds <= 5 ? (
           <Pulse>
-            <Text style={[styles.timer, styles.timerLow]}>{remainingSeconds}s</Text>
+            <View style={[styles.timerBadge, styles.timerBadgeDanger]}>
+              <Text style={[styles.timerText, styles.timerTextOnColor]}>{remainingSeconds}s</Text>
+            </View>
           </Pulse>
         ) : (
-          <Text style={styles.timer}>{remainingSeconds}s</Text>
+          <View style={[styles.timerBadge, styles.timerBadgeNormal]}>
+            <Text style={[styles.timerText, styles.timerTextNormal]}>{remainingSeconds}s</Text>
+          </View>
         )}
         <Text style={styles.progress}>
           Question {question.index + 1} of {question.total}
@@ -262,15 +267,13 @@ export function LiveSessionScreen({ route }: Props) {
                 const optionText = question[`option${opt}` as const];
                 const isSelected = opt === selectedOption;
                 return (
-                  <Pressable
+                  <AnswerOption
                     key={opt}
-                    onPress={() => onSelect(opt)}
-                    disabled={!!selectedOption}
-                    style={({ pressed }) => [styles.option, isSelected && styles.optionSelected, pressed && styles.optionPressed]}
-                  >
-                    <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>{opt}</Text>
-                    <Text style={styles.optionText}>{optionText}</Text>
-                  </Pressable>
+                    label={opt}
+                    text={optionText}
+                    state={isSelected ? 'selected' : 'default'}
+                    onPress={selectedOption ? undefined : () => onSelect(opt)}
+                  />
                 );
               })}
             </View>
@@ -316,27 +319,16 @@ const styles = StyleSheet.create({
   startButton: { marginTop: spacing.lg, alignSelf: 'stretch' },
   timerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.md, marginBottom: spacing.md },
   scroll: { flexGrow: 1, paddingBottom: spacing.lg },
-  timer: { ...typography.h1, color: colors.brandPrimary, fontVariant: ['tabular-nums'] },
-  timerLow: { color: colors.danger },
+  timerBadge: { borderRadius: radius.pill, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  timerBadgeNormal: { backgroundColor: colors.brandPrimaryLight },
+  timerBadgeDanger: { backgroundColor: colors.danger },
+  timerText: { ...typography.h1, fontVariant: ['tabular-nums'] },
+  timerTextNormal: { color: colors.brandPrimary },
+  timerTextOnColor: { color: colors.textOnBrand },
   progress: { ...typography.caption, color: colors.textSecondary },
   card: { gap: spacing.md },
   questionText: { ...typography.h2, color: colors.textPrimary },
   options: { gap: spacing.sm },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  optionSelected: { borderColor: colors.brandPrimary, backgroundColor: colors.brandPrimaryLight },
-  optionPressed: { opacity: 0.8 },
-  optionLabel: { ...typography.captionStrong, color: colors.textSecondary, width: 20 },
-  optionLabelSelected: { color: colors.brandPrimary },
-  optionText: { ...typography.body, color: colors.textPrimary, flex: 1 },
   ackBox: { marginTop: spacing.md, backgroundColor: colors.brandPrimaryLight, borderRadius: radius.md, padding: spacing.md },
   ackText: { ...typography.bodyStrong, color: colors.brandPrimary, textAlign: 'center' },
   waitingText: { ...typography.caption, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.md },
@@ -347,8 +339,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },

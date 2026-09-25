@@ -7,6 +7,7 @@ import type {
   AttemptSummaryDto,
   AuthTokens,
   BannerDto,
+  BookmarkedQuestionDto,
   CategoryDto,
   ChapterDetailDto,
   ChapterListItemDto,
@@ -34,6 +35,7 @@ import type {
   SubjectDto,
   SubjectTopicSummaryDto,
   TeamMemberDto,
+  ToggleBookmarkResultDto,
   WrittenQuestionDto,
 } from '@prepstation/shared-types';
 
@@ -203,6 +205,10 @@ export const api = {
   getExams: (classTier: string, group?: string | null) =>
     request<ExamListItemDto[]>(`/exams?classTier=${classTier}${group ? `&group=${group}` : ''}`),
 
+  // "মডেল টেস্ট" hub tab: every Model Test exam for the student's own class tier/group.
+  getModelTests: (classTier: string, group?: string | null) =>
+    request<ExamListItemDto[]>(`/exams?type=MODEL_TEST&classTier=${classTier}${group ? `&group=${group}` : ''}`),
+
   // The "3 modes" leaf screen's filtered lookup — Practice Mode scopes to a chapter's own
   // exam, Exam Mode scopes to the whole subject's Model Test — as opposed to getExams()'s
   // profile-personalized list on the Exam tab's own landing screen.
@@ -248,4 +254,9 @@ export const api = {
     request<LeaderboardEntryDto[]>(
       `/leaderboard?${classTier ? `classTier=${classTier}` : ''}${group ? `&group=${group}` : ''}`,
     ),
+
+  toggleBookmark: (questionId: string) =>
+    request<ToggleBookmarkResultDto>(`/questions/${questionId}/bookmark`, { method: 'POST' }),
+
+  getBookmarks: () => request<BookmarkedQuestionDto[]>('/me/bookmarks'),
 };

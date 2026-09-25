@@ -9,11 +9,13 @@ interface TagProps {
 }
 
 // Background/foreground color pairs per semantic tone, so callers pick a meaning
-// ("premium") rather than raw colors.
+// ("premium") rather than raw colors. Status tones (free/premium/brand) are solid, fully
+// saturated fills — badges should read as status markers, not blend into the page as
+// pastel text; `neutral` stays a muted gray since it isn't a status claim.
 const toneStyles = {
-  free: { bg: colors.freeLight, fg: colors.free },
-  premium: { bg: colors.premiumLight, fg: colors.premium },
-  brand: { bg: colors.brandPrimaryLight, fg: colors.brandPrimary },
+  free: { bg: colors.free, fg: colors.textOnBrand },
+  premium: { bg: colors.premium, fg: colors.textOnBrand },
+  brand: { bg: colors.brandPrimary, fg: colors.textOnBrand },
   neutral: { bg: colors.surfaceMuted, fg: colors.textSecondary },
 } as const;
 

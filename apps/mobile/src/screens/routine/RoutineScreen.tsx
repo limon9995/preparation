@@ -45,10 +45,12 @@ export function RoutineScreen() {
         {TYPES.map(({ type, label }) => (
           <Pressable
             key={type}
-            style={[styles.toggleChip, activeType === type && styles.toggleChipActive]}
+            style={[styles.togglePill, activeType === type && styles.togglePillActive]}
             onPress={() => setActiveType(type)}
           >
-            <Text style={[styles.toggleLabel, activeType === type && styles.toggleLabelActive]}>{label}</Text>
+            <Text style={[styles.toggleLabel, activeType === type && styles.toggleLabelActive]} numberOfLines={1}>
+              {label}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -61,7 +63,7 @@ export function RoutineScreen() {
         ) : (
           <View style={styles.list}>
             {ownRoutines.map((r) => (
-              <RoutineCard key={r.id} routine={r} />
+              <RoutineCard key={r.id} routine={r} accent={colors.sky} />
             ))}
           </View>
         )}
@@ -74,7 +76,7 @@ export function RoutineScreen() {
         ) : (
           <View style={styles.list}>
             {boardInfo.map((r) => (
-              <RoutineCard key={r.id} routine={r} />
+              <RoutineCard key={r.id} routine={r} accent={colors.mint} />
             ))}
           </View>
         )}
@@ -89,7 +91,7 @@ export function RoutineScreen() {
             {advice.map((a) => (
               <Pressable
                 key={a.id}
-                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                style={({ pressed }) => [styles.card, { borderLeftColor: colors.coral }, pressed && styles.cardPressed]}
                 onPress={() => a.fileUrl && Linking.openURL(a.fileUrl)}
               >
                 <Text style={styles.cardTitle}>{a.title}</Text>
@@ -107,10 +109,10 @@ export function RoutineScreen() {
   );
 }
 
-function RoutineCard({ routine }: { routine: RoutineDto }) {
+function RoutineCard({ routine, accent }: { routine: RoutineDto; accent: string }) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, { borderLeftColor: accent }, pressed && styles.cardPressed]}
       onPress={() => routine.fileUrl && Linking.openURL(routine.fileUrl)}
     >
       <Text style={styles.cardTitle}>{routine.title}</Text>
@@ -131,16 +133,17 @@ function RoutineCard({ routine }: { routine: RoutineDto }) {
 const styles = StyleSheet.create({
   title: { ...typography.h1, color: colors.textPrimary, marginTop: spacing.lg },
   subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.md },
-  toggleRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
-  toggleChip: {
-    flex: 1,
-    paddingVertical: spacing.sm,
+  // Same track-with-solid-pill pattern as SubjectListScreen's HUB_TABS switcher, reused
+  // here for visual consistency across the app's tab-like toggles.
+  toggleRow: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
+    padding: 4,
+    marginBottom: spacing.md,
   },
-  toggleChipActive: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
+  togglePill: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.pill },
+  togglePillActive: { backgroundColor: colors.brandPrimary },
   toggleLabel: { ...typography.bodyStrong, color: colors.textSecondary },
   toggleLabelActive: { color: colors.textOnBrand },
   scroll: { paddingBottom: spacing.xxxl },
@@ -150,8 +153,9 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    borderLeftWidth: 4,
     padding: spacing.md,
     gap: 4,
   },

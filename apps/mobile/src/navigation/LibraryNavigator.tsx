@@ -1,11 +1,14 @@
 // Nested stack for the "Library" tab (see MainTabs.tsx): drill-down browsing from
 // subjects -> chapters -> chapter detail -> question bank / video player.
+import { Ionicons } from '@expo/vector-icons';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { CategoryDto } from '@prepstation/shared-types';
+import { Pressable } from 'react-native';
 import { colors } from '../theme/tokens';
 import { CategoryPickerScreen } from '../screens/library/CategoryPickerScreen';
 import { ChapterDetailScreen } from '../screens/library/ChapterDetailScreen';
 import { ChapterListScreen } from '../screens/library/ChapterListScreen';
+import { DownloadsScreen } from '../screens/library/DownloadsScreen';
 import { NoticeListScreen } from '../screens/home/NoticeListScreen';
 import { CourseDetailScreen } from '../screens/courses/CourseDetailScreen';
 import { CoursesListScreen } from '../screens/courses/CoursesListScreen';
@@ -13,7 +16,6 @@ import { CqBrowseScreen } from '../screens/library/CqBrowseScreen';
 import { QuestionBankScreen } from '../screens/library/QuestionBankScreen';
 import { SubjectListScreen } from '../screens/library/SubjectListScreen';
 import { VideoPlayerScreen } from '../screens/library/VideoPlayerScreen';
-import { InstitutionListScreen } from '../screens/library/InstitutionListScreen';
 import { InstitutionUnitListScreen } from '../screens/library/InstitutionUnitListScreen';
 import { AdmissionPaperListScreen } from '../screens/library/AdmissionPaperListScreen';
 import { WrittenBrowseScreen } from '../screens/library/WrittenBrowseScreen';
@@ -25,7 +27,10 @@ export type LibraryStackParamList = {
   // categoryId/title are set when arriving from the browse-tree drill-down (a specific
   // leaf, e.g. "SSC > Science") instead of the Library tab's own default (the student's
   // profile-personalized subject list) — see SubjectListScreen.
-  SubjectList: { categoryId?: string; title?: string } | undefined;
+  // initialTab picks which of the hub's 3 tabs (model-test/institution/subject) is
+  // selected on arrival — set by entry points that target a specific tab (e.g. Home's
+  // "Admission" quick tool jumps straight to the institution tab).
+  SubjectList: { categoryId?: string; title?: string; initialTab?: 'model-test' | 'institution' | 'subject' } | undefined;
   // One level of the category browse tree (e.g. Admission's Medical/Engineering/
   // University/Nursing cards). Pushes itself again for a node with children, or
   // SubjectList for a leaf — see CategoryPickerScreen.
@@ -56,6 +61,9 @@ export type LibraryStackParamList = {
   TopicBrowse: undefined;
   PracticeBuilder: undefined;
   CustomPractice: { subjectIds: string[] };
+  // Content saved locally for offline reading (see offlineStore.ts) — reachable from a
+  // header button on the Library tab's landing screen.
+  Downloads: undefined;
 };
 
 const Stack = createNativeStackNavigator<LibraryStackParamList>();
@@ -73,8 +81,16 @@ export function LibraryNavigator() {
       <Stack.Screen
         name="SubjectList"
         component={SubjectListScreen}
-        options={({ route }) => ({ title: route.params?.title ?? 'Library' })}
+        options={({ route, navigation }) => ({
+          title: route.params?.title ?? 'Library',
+          headerRight: () => (
+            <Pressable onPress={() => navigation.navigate('Downloads')} hitSlop={8}>
+              <Ionicons name="cloud-download-outline" size={22} color={colors.brandPrimary} />
+            </Pressable>
+          ),
+        })}
       />
+      <Stack.Screen name="Downloads" component={DownloadsScreen} options={{ title: 'Saved Offline' }} />
       <Stack.Screen
         name="CategoryPicker"
         component={CategoryPickerScreen}
@@ -107,7 +123,6 @@ export function LibraryNavigator() {
         component={CqBrowseScreen}
         options={({ route }) => ({ title: route.params.title })}
       />
-      <Stack.Screen name="InstitutionList" component={InstitutionListScreen} options={{ title: 'Institutions' }} />
       <Stack.Screen
         name="InstitutionUnitList"
         component={InstitutionUnitListScreen}
